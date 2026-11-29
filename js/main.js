@@ -4,21 +4,23 @@
   const NC = window.NC;
   const { $, clamp } = NC;
   const G = NC.G, W = NC.world, Sound = NC.Sound, M = NC.map, S = NC.settings, Wx = NC.weather;
-  const SAVE_KEY = 'neonCoast.save';
-  let state = 'menu'; // menu | play | pause | brief
+  const SAVE_KEY = 'neonCoast.save', SAVE_BAK = 'neonCoast.save.bak', SAVE_V = 3;
+  let state = 'menu'; // menu | play | pause | brief | shop | ending
   let last = 0, timeScale = 1, briefDef = null, bot = null, saveT = 0, endT = 0;
+  let redraw = true, saveBase = null, wiping = false; // redraw: לצייר פריים אחד גם כשהמשחק עומד (אחרי שינוי גודל)
   let touchUI = NC.isTouch, playUI = false, tapped = false; // tapped: הדפדפן מרשה רטט רק אחרי נגיעה אמיתית
 
   // ---------------- קלט ----------------
-  const I = NC.input = { mx: 0, my: 0, thr: 0, steer: 0, hb: false, sprint: false, analog: false };
+  const I = NC.input = { mx: 0, my: 0, thr: 0, steer: 0, hb: false, sprint: false, analog: false, nitro: false };
   const keys = new Set();
   const joy = NC.joy = { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
-  const tb = { hb: false, gas: false, rev: false }; // כפתורי מגע מוחזקים
+  const tb = { hb: false, gas: false, rev: false, nitro: false }; // כפתורי מגע מוחזקים
   const padPrev = [];
   let padUsed = false;
 
   window.addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'range' && e.code.startsWith('Arrow')) return;
+    if (screen === 'splash') { if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) leaveSplash(); return; }
     keys.add(e.code);
     if (state === 'play') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
@@ -34,13 +36,14 @@
       else if (screen === 'pause') resume();
       else if (screen === 'brief') { if (e.code === 'Escape') $('btnDecline').click(); }
       else if (screen === 'confirm') { if (e.code === 'Escape') $('btnConfirmNo').click(); }
-      else if (screen === 'settings' || screen === 'howto') { if (e.code === 'Escape') back(); }
+      else if (screen === 'settings' || screen === 'howto' || screen === 'trophies') { if (e.code === 'Escape') back(); }
+      else if (screen === 'shop') { if (e.code === 'Escape') $('btnShopClose').click(); }
       else if (screen === 'ending') { if (e.code === 'Escape') $('btnEndPlay').click(); }
     }
     if (e.code === 'KeyM' && !e.repeat) toggleMute();
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
-  const releaseAll = () => { keys.clear(); joy.active = false; tb.hb = tb.gas = tb.rev = false; for (const id of ['btnBrake', 'btnGas', 'btnRev']) $(id).classList.remove('on'); };
+  const releaseAll = () => { keys.clear(); joy.active = false; tb.hb = tb.gas = tb.rev = tb.nitro = false; for (const id of ['btnBrake', 'btnGas', 'btnRev', 'btnNitro']) $(id).classList.remove('on'); };
   window.addEventListener('blur', () => { releaseAll(); if (state === 'play') pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'play') pause(); else NC.saveGame(); Sound.suspend(true); } else Sound.suspend(false); });
   window.addEventListener('pagehide', () => NC.saveGame());
@@ -93,10 +96,11 @@
     const b = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0), ax = (i) => (Math.abs(gp.axes[i] || 0) > 0.18 ? gp.axes[i] : 0);
     const hit = (i) => { const v = b(i) > 0.5, was = padPrev[i]; padPrev[i] = v; return v && !was; };
     const st = { x: ax(0), y: ax(1), gas: b(7), brake: b(6), hb: b(1) > 0.5 || b(5) > 0.5, run: b(10) > 0.5 || b(4) > 0.5 };
+    if (screen === 'splash') { if (hit(0) || hit(9)) leaveSplash(); return null; }
     if (hit(9)) { if (state === 'play') pause(); else if (screen === 'pause') resume(); }
     if (state === 'play') { if (hit(0)) W.enterExit(); if (hit(2)) W.horn(); if (hit(3)) NC.mission.action(); if (hit(14) || hit(15)) cycleRadio(); }
-    else if (screen) { if (hit(0) && document.activeElement && document.activeElement.click) document.activeElement.click(); if (hit(1)) { if (screen === 'pause') resume(); else if (screen !== 'menu') { const bk = $(screen).querySelector('#btnHowtoBack, #btnSettingsBack, #btnDecline, #btnConfirmNo'); if (bk) bk.click(); } } }
-    st.any = st.x || st.y || st.gas > 0.05 || st.brake > 0.05 || st.hb;
+    else if (screen) { if (hit(0) && document.activeElement && document.activeElement.click) document.activeElement.click(); if (hit(1)) { if (screen === 'pause') resume(); else if (screen !== 'menu') { const bk = $(screen).querySelector('#btnHowtoBack, #btnSettingsBack, #btnDecline, #btnConfirmNo, #btnShopClose, #btnTrophiesBack, #splashGo'); if (bk) bk.click(); } } }
+    st.any = st.x || st.y || st.gas > 0.05 || st.brake > 0.05 || st.hb || st.run;
     return st;
   }
 
@@ -105,6 +109,7 @@
     const kx = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0);
     const ky = (k('ArrowDown') || k('KeyS') ? 1 : 0) - (k('ArrowUp') || k('KeyW') ? 1 : 0);
     I.analog = false; I.mx = kx; I.my = ky; I.thr = -ky; I.steer = kx; I.hb = k('Space') || tb.hb; I.sprint = k('ShiftLeft') || k('ShiftRight');
+    I.nitro = I.sprint || k('KeyN') || k('KeyX') || tb.nitro; // ברכב: Shift הוא הניטרו
     const inCar = !!G.player.car, pedals = touchUI && S.touchMode === 'pedals' && inCar;
     if (joy.active) {
       const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy), m = Math.min(1, d / 55);
@@ -115,14 +120,14 @@
     const gp = pollPad();
     if (gp && gp.any) {
       padUsed = true; I.analog = false; I.hb = I.hb || gp.hb;
-      if (inCar) { I.steer = gp.x; I.thr = gp.gas - gp.brake; } else { I.mx = gp.x; I.my = gp.y; I.sprint = gp.run || Math.hypot(gp.x, gp.y) > 0.93; }
+      if (inCar) { I.steer = gp.x; I.thr = gp.gas - gp.brake; I.nitro = I.nitro || gp.run; } else { I.mx = gp.x; I.my = gp.y; I.sprint = gp.run || Math.hypot(gp.x, gp.y) > 0.93; }
     }
   }
 
   // ---------------- מסכים ----------------
-  const SCREENS = ['menu', 'settings', 'howto', 'pause', 'brief', 'confirm', 'ending'];
+  const SCREENS = ['splash', 'menu', 'settings', 'howto', 'pause', 'brief', 'confirm', 'ending', 'shop', 'trophies'];
   const stack = [];
-  let screen = 'menu';
+  let screen = 'splash';
   function show(id) {
     screen = id;
     for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
@@ -151,6 +156,9 @@
   const cache = {};
   const setText = (id, v) => { if (cache[id] !== v) { cache[id] = v; $(id).textContent = v; } };
   NC.ui = {
+    achievement(a) { this.toast(`🏆 Trophy: ${a.icon} ${a.name}`, 'ach'); Sound.play('ach'); },
+    nitroKey() { return touchUI ? '⚡' : padUsed ? 'LB' : 'Shift'; },
+    shop() { if (state !== 'play') return; state = 'shop'; releaseAll(); Sound.silence(); Sound.play('brief'); stack.length = 0; buildShop(); show('shop'); },
     toast(text, kind) {
       const box = $('toasts');
       for (const o of [...box.children]) if (o.textContent === text) o.remove(); // לא מציפים באותה הודעה
@@ -174,6 +182,7 @@
       av.textContent = def.icon; av.style.background = def.col || '#ffe14d'; av.style.boxShadow = `0 0 18px ${def.col || '#ffe14d'}`;
       $('briefWho').textContent = def.who; $('briefTitle').textContent = def.title; $('briefText').textContent = info.text; $('briefReward').textContent = info.reward;
       $('briefNote').textContent = info.note || ''; $('briefNote').classList.toggle('hidden', !info.note);
+      $('briefGoal').textContent = info.goal || ''; $('briefGoal').classList.toggle('hidden', !info.goal);
       state = 'brief'; releaseAll(); Sound.silence(); Sound.play('brief'); stack.length = 0; show('brief');
     },
     isPlaying() { return state === 'play'; },
@@ -216,10 +225,26 @@
       cache.inCar = inCar; $('carBox').classList.toggle('hidden', !inCar);
       $('btnEnter').textContent = inCar ? '🚶' : '🚗'; $('btnEnter').classList.toggle('dim', !inCar && !cache.near);
       const ped = S.touchMode === 'pedals';
-      $('btnBrake').classList.toggle('hidden', !inCar); $('btnHorn').classList.toggle('hidden', !inCar);
+      $('btnBrake').classList.toggle('hidden', !inCar); $('btnHorn').classList.toggle('hidden', !inCar); cache.nos = null;
       $('btnGas').classList.toggle('hidden', !inCar || !ped); $('btnRev').classList.toggle('hidden', !inCar || !ped);
-      if (!inCar) { tb.hb = tb.gas = tb.rev = false; }
+      if (!inCar) { tb.hb = tb.gas = tb.rev = tb.nitro = false; }
     }
+    // ניטרו: מד המכל (או המכל החד-פעמי שנאסף מהכביש), והכפתור במגע
+    const hasNos = inCar && (G.ups.nitro > 0 || G.nitroBonus > 0), nv = hasNos ? Math.round((G.nitroBonus > 0 ? G.nitroBonus / 3 : G.nitro) * 50) : -1, nk = nv + (G.nitroOn ? 'on' : '');
+    if (cache.nos !== nk) {
+      cache.nos = nk; $('nitroBox').classList.toggle('hidden', !hasNos); $('btnNitro').classList.toggle('hidden', !hasNos);
+      if (hasNos) { $('barNitro').style.width = nv * 2 + '%'; $('nitroBox').classList.toggle('on', G.nitroOn); $('nitroBox').classList.toggle('empty', nv < 8 && !G.nitroOn); }
+    }
+    const shield = inCar && P.car.shieldT > 0;
+    if (cache.shield !== shield) { cache.shield = shield; $('carBox').classList.toggle('shield', shield); }
+    // מד החיים של הבוס
+    const boss = NC.foes.bossInfo(), bk = boss ? boss.name + Math.round(boss.hp * 250) + boss.phase + (boss.weak ? 'w' : '') : '';
+    if (cache.boss !== bk) {
+      cache.boss = bk; const el = $('bossBar'); el.classList.toggle('hidden', !boss);
+      if (boss) { setText('bossName', boss.name); setText('bossPhase', boss.weak ? 'DAZED – hit it!' : boss.phase > 1 ? 'Phase ' + boss.phase : ''); $('bossFill').style.width = (boss.hp * 100).toFixed(1) + '%'; el.classList.toggle('weak', boss.weak); el.classList.toggle('rage', boss.phase >= 3); }
+    }
+    const legend = G.mode === 'legend';
+    if (cache.mode !== legend) { cache.mode = legend; $('hudMode').classList.toggle('hidden', !legend); }
     if (inCar) {
       const c = P.car, ch = Math.round(c.hp / c.d.hp * 100) + '%';
       setText('carName', c.d.name);
@@ -262,27 +287,27 @@
   }
 
   // ---------------- הגדרות ----------------
-  const QL = { low: 0, medium: 1, high: 2 };
-  let autoLevel = touchUI ? 1 : 2, slowT = 0, fastT = 0, holdUp = 0, avgMs = 16;
+  const QL = { lowest: 0, low: 1, medium: 2, high: 3 };
+  let autoLevel = touchUI ? 2 : 3, slowT = 0, fastT = 0, holdUp = 0, avgMs = 16;
   function applyQuality() {
-    const lv = S.quality === 'auto' ? autoLevel : QL[S.quality] != null ? QL[S.quality] : 2;
+    const lv = S.quality === 'auto' ? autoLevel : QL[S.quality] != null ? QL[S.quality] : 3;
     if (NC.render.quality !== lv || !applyQuality.done) NC.render.setQuality(lv);
     applyQuality.done = true;
-    NC.sim.cars = [16, 22, 26][lv]; NC.sim.peds = [20, 28, 36][lv];
+    NC.sim.cars = [12, 16, 22, 26][lv]; NC.sim.peds = [14, 20, 28, 36][lv];
   }
   function syncSettingsUI() {
     for (const el of document.querySelectorAll('.slider input')) { el.value = Math.round(S[el.dataset.key] * 100); el.parentNode.querySelector('b').textContent = el.value; }
     for (const g of document.querySelectorAll('.seg')) for (const b of g.children) b.classList.toggle('on', String(S[g.dataset.key]) === b.dataset.v);
     for (const el of document.querySelectorAll('.toggle input')) el.checked = !!S[el.dataset.key];
     const d = NC.diff();
-    $('diffHint').textContent = S.difficulty === 'easy' ? 'More time, softer crashes, calmer police. Rewards are 10% lower.' : S.difficulty === 'hard' ? 'Tighter clocks, harder hits, relentless police. Rewards are 25% higher.' : 'The way the city was meant to be played.';
+    $('diffHint').textContent = state !== 'menu' && G.mode === 'legend' ? '👑 This game is in Legend mode, which replaces the difficulty setting.' : S.difficulty === 'easy' ? 'More time, softer crashes, calmer police. Rewards are 10% lower.' : S.difficulty === 'hard' ? 'Tighter clocks, harder hits, relentless police. Rewards are 25% higher.' : 'The way the city was meant to be played.';
     $('hudFps').classList.toggle('hidden', !S.showFps);
     void d;
   }
   function settingChanged(key) {
     NC.saveSettings();
     if (key === 'master' || key === 'music' || key === 'sfx') Sound.applyVolumes();
-    if (key === 'quality') { if (S.quality === 'auto') { autoLevel = touchUI ? 1 : 2; holdUp = 0; } applyQuality(); }
+    if (key === 'quality') { if (S.quality === 'auto') { autoLevel = touchUI ? 2 : 3; holdUp = 0; } applyQuality(); redraw = true; }
     if (key === 'touchMode') applyTouchUI();
     syncSettingsUI();
   }
@@ -292,29 +317,94 @@
   for (const el of document.querySelectorAll('.toggle input')) el.addEventListener('change', () => { Sound.init(); Sound.play('toggle'); S[el.dataset.key] = el.checked; settingChanged(el.dataset.key); });
 
   // ---------------- שמירה ----------------
-  NC.saveGame = () => { if (state === 'menu' || G.attract || G.dead) return; NC.store.set(SAVE_KEY, Object.assign({ v: 2, at: Date.now() }, W.serialize())); saveT = 0; };
-  function loadSave() {
-    const s = NC.store.get(SAVE_KEY, null);
-    if (!s || typeof s !== 'object' || !Array.isArray(s.pkgs) || !(s.money >= 0)) return null;
-    if (!Array.isArray(s.done)) { // שמירה מהגרסה הקודמת: מספר המשימות שהושלמו, לפי הסדר הישן
+  // כל גרסה מוסיפה שדות ואינה מוחקת: שמירה ישנה מומרת בטעינה, שדות לא מוכרים נשמרים כמו שהם,
+  // ולפני שדורסים שמירה קיימת נשמר ממנה עותק גיבוי – כך עדכון גרסה לא מאבד התקדמות
+  NC.saveGame = () => { if (state === 'menu' || G.attract || G.dead) return; NC.store.set(SAVE_KEY, Object.assign({}, saveBase, { v: SAVE_V, at: Date.now() }, W.serialize())); saveT = 0; };
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  function migrate(s) {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+    const from = s.v | 0;
+    if (!Array.isArray(s.done)) { // גרסה 1: מספר המשימות שהושלמו, לפי הסדר הישן
       const OLD = ['welcome', 'shift', 'delivery', 'race', 'heat', 'cargo'];
-      s.done = OLD.slice(0, clamp(s.story | 0, 0, OLD.length)); s.v = 2;
+      s.done = OLD.slice(0, clamp(s.story | 0, 0, OLD.length));
     }
+    if (!Array.isArray(s.pkgs)) s.pkgs = [];
+    if (!(s.money >= 0)) s.money = 0;
     const ids = NC.MISSIONS.map((m) => m.id);
-    s.done = s.done.filter((id) => ids.includes(id));
-    s.pkgs = s.pkgs.filter((i) => Number.isInteger(i) && i >= 0 && i < NC.PKGS.length);
+    s.done = s.done.filter((id, q, arr) => ids.includes(id) && arr.indexOf(id) === q);
+    s.pkgs = s.pkgs.filter((i, q, arr) => Number.isInteger(i) && i >= 0 && i < NC.PKGS.length && arr.indexOf(i) === q);
+    for (const k of ['stats', 'best', 'fails', 'ups', 'stars', 'bestT']) s[k] = obj(s[k]);
+    if (from < 3) s.mode = 'story'; // גרסה 3: מצב משחק, שדרוגים, כוכבים וזמני שיא
+    for (const id of s.done) if (!(s.stars[id] >= 1)) s.stars[id] = 1; // משימה שהושלמה לפני שהיו כוכבים: כוכב אחד, ואפשר לשפר
+    for (const k in s.ups) s.ups[k] = clamp(s.ups[k] | 0, 0, 3);
+    s.v = Math.max(SAVE_V, from);
     return s;
   }
+  function loadSave() { return migrate(NC.store.get(SAVE_KEY, null)) || migrate(NC.store.get(SAVE_BAK, null)); }
+  function backupSave() { try { const raw = localStorage.getItem(SAVE_KEY); if (raw && migrate(JSON.parse(raw))) localStorage.setItem(SAVE_BAK, raw); } catch (e) { /* מצב פרטי או שמירה פגומה */ } }
   function refreshMenu() {
     const s = loadSave();
     $('btnContinue').classList.toggle('hidden', !s);
-    if (s) $('saveInfo').textContent = `Day ${s.day || 1} · ${NC.fmtMoney(s.money)} · ${s.done.length}/${NC.MISSIONS.length} missions · 🦩 ${s.pkgs.length}`;
+    if (s) { let st = 0; for (const id of s.done) st += clamp(s.stars[id] | 0, 1, 3); $('saveInfo').textContent = `${s.mode === 'legend' ? '👑 Legend · ' : ''}Day ${s.day || 1} · ${NC.fmtMoney(s.money)} · ${s.done.length}/${NC.MISSIONS.length} missions · ★ ${st} · 🦩 ${s.pkgs.length}`; }
+    $('btnLegend').classList.toggle('hidden', !NC.meta.profile.legend);
+    $('trophyInfo').textContent = `🏆 ${NC.meta.count()}/${NC.meta.total}`;
   }
+
+  // ---------------- מעבר בין מסכים: שלושה פסי ניאון שחוצים את המסך ----------------
+  function wipe(fn) {
+    const w = $('wipe');
+    if (wiping) { fn(); return; }
+    wiping = true; w.className = 'in'; Sound.play('wipe');
+    setTimeout(() => { try { fn(); } finally { void w.offsetWidth; w.className = 'out'; setTimeout(() => { w.className = ''; wiping = false; }, 520); } }, 330);
+  }
+  function leaveSplash() { if (screen !== 'splash' || wiping) return; Sound.init(); Sound.play('accept'); wipe(() => { show('menu'); Sound.music('menu'); }); }
+
+  // ---------------- מוסך השדרוגים ----------------
+  function buildShop() {
+    const box = $('shopList'); box.textContent = '';
+    $('shopMoney').textContent = NC.fmtMoney(G.money);
+    for (const u of NC.foes.shopList()) {
+      const row = document.createElement('div'), ic = document.createElement('i'), mid = document.createElement('div'), nm = document.createElement('b'), ds = document.createElement('span'), bt = document.createElement('button');
+      row.className = 'shop-row' + (u.owned ? ' owned' : ''); ic.textContent = u.icon;
+      nm.textContent = u.name + ' '; const pips = document.createElement('em'); pips.textContent = '●'.repeat(u.lv) + '○'.repeat(u.max - u.lv); nm.appendChild(pips);
+      ds.textContent = u.desc; mid.appendChild(nm); mid.appendChild(ds);
+      bt.className = 'btn buy'; bt.textContent = u.owned ? 'Maxed ✓' : NC.fmtMoney(u.cost); bt.disabled = u.owned || G.money < u.cost;
+      if (!u.owned && G.money < u.cost) bt.title = 'Not enough cash yet';
+      bt.addEventListener('click', () => { if (NC.foes.buy(u.id)) { Sound.play('buy'); if (u.id === 'nitro' && u.lv === 0) nitroTip = true; shownMoney = G.money; buildShop(); const f = box.querySelector('.buy:not(:disabled)') || $('btnShopClose'); if (!touchUI) f.focus({ preventScroll: true }); } else Sound.play('deny'); });
+      row.appendChild(ic); row.appendChild(mid); row.appendChild(bt); box.appendChild(row);
+    }
+  }
+  let nitroTip = false;
+  function closeShop() {
+    if (state !== 'shop') return;
+    show(null); state = 'play'; last = performance.now(); NC.mission.shopClosed(); NC.saveGame();
+    if (nitroTip) { nitroTip = false; NC.ui.toast(touchUI ? '⚡ Nitro fitted: hold the ⚡ button while you drive' : `⚡ Nitro fitted: hold ${NC.ui.nitroKey()} while you drive`, 'good'); }
+  }
+
+  // ---------------- גביעים ושיאים ----------------
+  function buildTrophies() {
+    const P = NC.meta.profile, grid = $('achGrid'); grid.textContent = '';
+    $('trophySum').textContent = `🏆 ${NC.meta.count()} of ${NC.meta.total} trophies` + (P.finished ? ` · Story finished ${P.finished}×` : '') + (P.legendDone ? ' · 👑 Legend' : '');
+    for (const a of NC.meta.ACH) {
+      const d = document.createElement('div'), ic = document.createElement('i'), box = document.createElement('div'), b = document.createElement('b'), sp = document.createElement('span');
+      d.className = 'ach' + (P.ach[a.id] ? ' got' : ''); ic.textContent = P.ach[a.id] ? a.icon : '🔒'; b.textContent = a.name; sp.textContent = a.desc;
+      box.appendChild(b); box.appendChild(sp); d.appendChild(ic); d.appendChild(box); grid.appendChild(d);
+    }
+    const rg = $('recGrid'); rg.textContent = '';
+    const cell = (label, val, sub) => { const d = document.createElement('div'), b = document.createElement('b'), sp = document.createElement('span'); d.className = 'rec' + (val ? '' : ' none'); sp.textContent = label; b.textContent = val || '—'; d.appendChild(sp); d.appendChild(b); if (sub) { const sm = document.createElement('small'); sm.textContent = sub; d.appendChild(sm); } rg.appendChild(d); };
+    for (const m of NC.MISSIONS) { const r = P.rec.missions[m.id]; cell(m.title, r && r.t != null ? NC.fmtTime(r.t) : '', r ? NC.mission.starStr(clamp(r.stars | 0, 1, 3)) : ''); }
+    const MED = { gold: '🥇', silver: '🥈', bronze: '🥉' };
+    for (const t of NC.TRIALS) { const r = P.rec.trials[t.id]; cell('🏁 ' + t.title, r ? NC.fmtTime(r.t) : '', r && r.medal ? MED[r.medal] : ''); }
+    cell('🚕 Best taxi streak', P.rec.taxi ? P.rec.taxi + ' fares' : ''); cell('⚡ Top speed', P.rec.topSpeed ? Math.round(P.rec.topSpeed * 0.36) + ' km/h' : '');
+  }
+
+  // ---------------- מצבים ----------------
 
   // ---------------- מצבים ----------------
   function fadeIn() { const f = $('fade'); f.classList.add('on'); void f.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); }
   function startGame(save) {
     Sound.init();
+    backupSave(); saveBase = save && save.v > SAVE_V ? save : null; // שמירה מגרסה חדשה יותר: לא מאבדים את השדות שלה
     W.resetWorld(save); NC.mission.reset(); Sound.quiet = false; G.attract = false;
     Sound.setZone(M.districtAt(G.player.x, G.player.y), true);
     lastDistrict = ''; cache.dead = null; shownMoney = G.money; stack.length = 0;
@@ -323,7 +413,9 @@
     state = 'play'; last = performance.now(); saveT = 0;
     Sound.music('game'); fadeIn(); Sound.play('start');
     endT = save && !G.ended && NC.mission.storyComplete() ? 2.5 : 0; // סיפור שהושלם בלי שמסך הסיום הוצג
-    if (save) NC.ui.toast('Welcome back to Neon Coast 🌴');
+    for (const k in cache) delete cache[k];
+    if (save && save.fresh) NC.ui.toast('👑 Legend mode: tougher enemies, more police, tighter clocks – and 50% more pay', 'warn');
+    else if (save) { NC.ui.toast('Welcome back to Neon Coast 🌴'); if (!G.ended && G.done.includes('cargo') && !G.done.includes('siege')) setTimeout(() => state === 'play' && NC.ui.toast('📍 Word is that a crew called Viper is asking about you. Rosa and Ziv want to talk', 'warn'), 4200); }
     else if (touchUI) setTimeout(() => state === 'play' && NC.ui.toast('Drag anywhere to move'), 2500);
     NC.saveGame();
   }
@@ -335,13 +427,23 @@
     const pr = NC.mission.progress(), st = G.stats, t = Math.floor(G.playTime / 60);
     const cell = (v, l, hl) => `<div class="stat${hl ? ' hl' : ''}"><b>${v}</b><span>${l}</span></div>`;
     $('pauseStats').innerHTML = cell(NC.fmtMoney(G.money), 'Money', 1) + cell(pr.done + '/' + pr.total, 'Story') + cell(pr.pct + '%', 'Complete')
-      + cell('🦩 ' + G.pkgs.length + '/' + NC.PKGS.length, 'Flamingos') + cell('🏁 ' + pr.medals + '/' + pr.trials, 'Medals') + cell('Day ' + G.day, Wx.info().name)
+      + cell('★ ' + pr.stars + '/' + pr.maxStars, 'Stars') + cell('🦩 ' + G.pkgs.length + '/' + NC.PKGS.length, 'Flamingos') + cell('🏁 ' + pr.medals + '/' + pr.trials, 'Medals')
       + cell((st.dist / 10000).toFixed(1) + ' km', 'Driven') + cell(Math.round(st.topSpeed * 0.36) + '', 'Top km/h') + cell(t < 60 ? t + ' min' : Math.floor(t / 60) + 'h ' + (t % 60) + 'm', 'Played')
-      + cell(st.stolen, 'Cars taken') + cell(st.evaded, 'Escapes') + cell(st.busted + ' / ' + st.wasted, 'Busted / Wasted');
+      + cell('Day ' + G.day, (G.mode === 'legend' ? '👑 ' : '') + Wx.info().name) + cell(st.evaded, 'Escapes') + cell(st.busted + ' / ' + st.wasted, 'Busted / Wasted');
     const ml = $('pauseMissions'); ml.textContent = '';
-    for (const m of NC.mission.list()) { const s = document.createElement('span'); s.className = m.state; s.textContent = (m.state === 'done' ? '✓ ' : m.state === 'locked' ? '🔒 ' : '● ') + (m.state === 'locked' ? '???' : m.title); ml.appendChild(s); }
+    for (const m of NC.mission.list()) {
+      // משימה שהושלמה היא כפתור: לחיצה משחקת אותה שוב, בשביל עוד כוכבים וזמן טוב יותר
+      const s = document.createElement(m.state === 'done' ? 'button' : 'span'); s.className = m.state;
+      s.textContent = m.state === 'done' ? `${m.title} ${NC.mission.starStr(m.stars || 1)}` : m.state === 'locked' ? '🔒 ???' : '● ' + m.title;
+      if (m.state === 'done') { s.title = (m.best != null ? 'Best ' + NC.fmtTime(m.best) + ' · ' : '') + 'Play again'; s.addEventListener('click', () => { Sound.play('click'); askReplay(m); }); }
+      ml.appendChild(s);
+    }
     $('btnEnding').classList.toggle('hidden', !NC.mission.storyComplete());
     stack.length = 0; show('pause');
+  }
+  function askReplay(m) {
+    if (G.mission) { Sound.play('deny'); ask('Busy right now', 'Finish (or fail) the job you are on first – then you can replay any finished mission from here.', 'OK', () => {}); return; }
+    ask(`Replay “${m.title}”?`, `You will be taken to the start. Your best: ${NC.mission.starStr(m.stars || 1)}${m.best != null ? ' in ' + NC.fmtTime(m.best) : ''}. Replays pay a quarter of the reward, plus $200 for every new star.`, 'Replay', () => { resume(); if (state === 'play') NC.mission.replay(m.id); });
   }
   function resume() { if (state !== 'pause') return; stack.length = 0; show(null); state = 'play'; last = performance.now(); Sound.music('game'); Sound.play('pauseOut'); }
   function toMenu() {
@@ -433,7 +535,7 @@
     const cells = [
       [mins, (v) => (v < 60 ? Math.round(v) + ' min' : Math.floor(v / 60) + 'h ' + Math.round(v % 60) + 'm'), 'Time played'], [st.earned, (v) => NC.fmtMoney(v), 'Money earned', 1],
       [st.dist / 10000, (v) => v.toFixed(1) + ' km', 'Distance driven'], [st.topSpeed * 0.36, (v) => Math.round(v) + ' km/h', 'Top speed'],
-      [st.evaded, (v) => String(Math.round(v)), 'Police escapes'], [st.stolen, (v) => String(Math.round(v)), 'Cars taken'],
+      [st.evaded, (v) => String(Math.round(v)), 'Police escapes'], [pr.stars, (v) => '★ ' + Math.round(v) + '/' + pr.maxStars, 'Mission stars'],
       [G.pkgs.length, (v) => '🦩 ' + Math.round(v) + '/' + NC.PKGS.length, 'Flamingos'], [pr.pct, (v) => Math.round(v) + '%', 'Completion', 1],
     ];
     const SG = $('endStats'); SG.textContent = '';
@@ -441,7 +543,10 @@
     const left = [];
     if (G.pkgs.length < NC.PKGS.length) left.push(`🦩 ${NC.PKGS.length - G.pkgs.length} golden flamingos`);
     if (pr.medals < pr.trials) left.push(`🏁 ${pr.trials - pr.medals} time-trial medals`);
-    left.push('🚕 endless taxi fares');
+    if (pr.stars < pr.maxStars) left.push(`★ ${pr.maxStars - pr.stars} mission stars`);
+    if (!NC.meta.profile.legendDone) left.push('👑 Legend mode'); else left.push('🚕 endless taxi fares');
+    $('endText').textContent = G.mode === 'legend' ? 'You did it again – on a coast that fought back twice as hard. Viper, the Bull, every cop in the city: none of them could keep up. There is nothing left to prove.' : 'From a little pink compact outside Aunt Rosa\'s house to the night you ran Viper off the road – you drove every mile of it. Neon Coast has a new legend.';
+    document.querySelector('#ending .end-kicker').textContent = G.mode === 'legend' ? '👑 Legend complete' : 'Story complete';
     $('endLeft').textContent = pr.pct >= 100 ? '💯 You found and won everything. Absolute legend.' : 'Still out there: ' + left.join(' · ');
     stack.length = 0; show('ending');
     rockets = []; sparks = []; fwT = 0.9; fwN = 0; eg.clearRect(0, 0, endCv.width, endCv.height);
@@ -451,7 +556,7 @@
     if (state !== 'ending') return;
     if (menu) { state = 'play'; toMenu(); return; }
     show(null); state = 'play'; last = performance.now(); Sound.music('game'); fadeIn();
-    NC.ui.toast('🌴 The city is yours – taxi fares, time trials and flamingos are still waiting', 'good');
+    NC.ui.toast(G.mode === 'legend' ? '🌴 The city is yours – twice over' : '👑 Legend mode is now in the main menu – and every mission can be replayed for three stars', 'good');
   }
 
   // העיר חיה מאחורי התפריט, בשעת השקיעה
@@ -466,14 +571,17 @@
     try {
       if (state === 'play') {
         readInput();
-        const slow = G.dead ? 0.35 : 1, n = Math.max(1, Math.min(3, Math.ceil(dt / 0.034))), sdt = dt / n * slow; // צעדים קטנים גם כשהפריימים איטיים
+        // האטות: מוות, "עצירת פגיעה" של כמה אלפיות שנייה בהתנגשות או בפיצוץ גדול, והילוך איטי כשבוס נופל
+        let slow = G.dead ? 0.35 : 1;
+        if (G.hitStop > 0) { G.hitStop -= dt; slow = 0.05; } else if (G.slowmo > 0) { G.slowmo -= dt; slow = Math.min(slow, 0.3); }
+        const n = Math.max(1, Math.min(3, Math.ceil(dt / 0.034))), sdt = dt / n * slow; // צעדים קטנים גם כשהפריימים איטיים
         for (let r = 0; r < timeScale; r++) for (let i = 0; i < n && state === 'play'; i++) { if (bot) bot(sdt); W.update(sdt); }
         if (G.dead) { G.dead.t += dt; if (G.dead.t > 3.4) W.respawn(); }
         const P = G.player, c = P.car;
         Sound.drive(!!c && !G.dead, c ? c.speed : 0, c ? c.d.max : 1, c ? c.slip : 0, G.copDist, G.wanted, c);
         Sound.radio(!!c && !G.dead);
         Sound.ambience(dt);
-        updateHud(dt);
+        updateHud(dt); NC.meta.tick(dt);
         saveT += dt; if (saveT > 15 && !G.dead) NC.saveGame();
         if (endT > 0 && !G.dead) { endT -= dt; if (endT <= 0 && state === 'play') showEnding(); }
       } else {
@@ -481,7 +589,9 @@
         if (state === 'menu') { I.mx = I.my = I.thr = I.steer = 0; I.hb = false; W.update(Math.min(dt, 0.05)); }
         Sound.ambience(dt);
       }
-      NC.render.draw(state === 'play' || state === 'menu' ? dt : 0);
+      // כשהמשחק עומד (השהיה, תדריך, מוסך, סיום) התמונה לא משתנה – לא מציירים שוב, וחוסכים סוללה
+      const live = state === 'play' || state === 'menu';
+      if (live || redraw) { NC.render.draw(live ? dt : 0); redraw = false; }
       // ג׳ויסטיק
       if (joy.active && state === 'play') {
         const g = cv.getContext('2d'), d = cv.width / window.innerWidth;
@@ -498,7 +608,7 @@
         if (S.quality === 'auto' && state === 'play' && timeScale === 1) {
           holdUp -= raw;
           if (avgMs > 23) { slowT += raw; fastT = 0; if (slowT > 3 && autoLevel > 0) { autoLevel--; slowT = 0; holdUp = 90; avgMs = 16; applyQuality(); } }
-          else if (avgMs < 13.5) { fastT += raw; slowT = 0; if (fastT > 12 && holdUp <= 0 && autoLevel < 2) { autoLevel++; fastT = 0; holdUp = 30; applyQuality(); } }
+          else if (avgMs < 13.5) { fastT += raw; slowT = 0; if (fastT > 12 && holdUp <= 0 && autoLevel < 3) { autoLevel++; fastT = 0; holdUp = 30; applyQuality(); } }
           else { slowT = 0; fastT = 0; }
         }
       }
@@ -509,14 +619,19 @@
   const on = (id, fn, snd) => $(id).addEventListener('click', (e) => { Sound.init(); if (snd !== '') Sound.play(snd || 'click'); fn(e); });
   // מעבר עכבר על כפתור – תקתוק עדין
   for (const b of document.querySelectorAll('.btn, .icon-btn, .seg button')) b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') Sound.play('hover'); });
-  on('btnNew', () => { if (!loadSave()) startGame(null); else ask('Start a new game?', 'Your saved progress will be replaced.', 'New game', () => startGame(null)); });
-  on('btnContinue', () => startGame(loadSave()));
+  on('btnNew', () => { if (!loadSave()) wipe(() => startGame(null)); else ask('Start a new game?', 'Your saved progress will be replaced. Trophies and personal bests are kept.', 'New game', () => wipe(() => startGame(null))); });
+  on('btnContinue', () => wipe(() => startGame(loadSave())));
+  // משחק חדש+ במצב אגדה: סיפור חדש וקשה יותר, והשדרוגים שנקנו באים איתך
+  on('btnLegend', () => { const old = loadSave(); ask('Start Legend mode?', 'A new story on a tougher coast: stronger enemies, more police, tighter clocks – and 50% more pay. Your upgrades come with you.' + (old ? ' Your saved game will be replaced.' : ''), 'Start', () => wipe(() => startGame({ v: SAVE_V, fresh: true, mode: 'legend', money: 500, done: [], pkgs: [], ups: old ? old.ups : {} }))); });
+  on('btnTrophies', () => { buildTrophies(); push('trophies'); }); on('btnPauseTrophies', () => { buildTrophies(); push('trophies'); });
+  on('btnTrophiesBack', back, 'back'); on('btnShopClose', closeShop, 'back');
+  $('splash').addEventListener('pointerdown', () => leaveSplash());
   on('btnSettings', () => { syncSettingsUI(); push('settings'); });
   on('btnPauseSettings', () => { syncSettingsUI(); push('settings'); });
   on('btnHowto', () => push('howto')); on('btnPauseHowto', () => push('howto'));
   on('btnHowtoBack', back, 'back'); on('btnSettingsBack', back, 'back');
   on('btnMute', toggleMute, '');
-  on('btnPause', pause, ''); on('btnResume', resume, ''); on('btnQuit', toMenu, 'back');
+  on('btnPause', pause, ''); on('btnResume', resume, ''); on('btnQuit', () => wipe(toMenu), 'back');
   on('btnRadio', cycleRadio, '');
   on('btnAccept', () => { show(null); state = 'play'; last = performance.now(); NC.mission.begin(briefDef); }, 'accept');
   on('btnDecline', () => { NC.mission.decline(briefDef); show(null); state = 'play'; last = performance.now(); }, 'decline');
@@ -524,8 +639,9 @@
   on('btnEndPlay', () => closeEnding(false), 'accept'); on('btnEndMenu', () => closeEnding(true), 'back');
   on('btnEnding', () => showEnding());
   on('btnConfirmYes', () => { const fn = confirmFn; confirmFn = null; back(); if (fn) fn(); });
-  on('btnErase', () => ask('Erase saved game?', 'Money, missions, flamingos and records will be deleted. Settings are kept.', 'Erase', () => {
-    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* מצב פרטי */ }
+  on('btnErase', () => ask('Erase everything?', 'The saved game, trophies and personal bests will all be deleted. Settings are kept. (To just start over and keep your trophies, use New Game.)', 'Erase', () => {
+    try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_BAK); } catch (e) { /* מצב פרטי */ }
+    NC.meta.erase(); saveBase = null;
     if (state !== 'menu') toMenu(); else refreshMenu();
     Sound.play('erase'); NC.ui.toast('Saved game erased');
   }));
@@ -548,25 +664,27 @@
     el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   };
-  hold('btnBrake', 'hb'); hold('btnGas', 'gas'); hold('btnRev', 'rev');
+  hold('btnBrake', 'hb'); hold('btnGas', 'gas'); hold('btnRev', 'rev'); hold('btnNitro', 'nitro');
 
   // הדפדפן מרשה קול רק אחרי מגע או מקש ראשון
-  const wake = (e) => { if (e && (e.type === 'touchend' || (e.pointerType && e.pointerType !== 'mouse'))) tapped = true; Sound.init(); if (state === 'menu') Sound.music('menu'); };
+  const wake = (e) => { if (e && (e.type === 'touchend' || (e.pointerType && e.pointerType !== 'mouse'))) { tapped = true; if (screen === 'splash') $('splashGo').textContent = 'Tap to start'; } Sound.init(); if (state === 'menu') Sound.music('menu'); };
   window.addEventListener('pointerdown', wake, { passive: true }); window.addEventListener('keydown', wake); window.addEventListener('touchend', wake, { passive: true });
   window.addEventListener('gamepadconnected', () => NC.ui.toast('🎮 Gamepad connected'));
 
   let rsT = 0;
-  const onResize = () => { clearTimeout(rsT); rsT = setTimeout(NC.render.resize, 60); };
+  const onResize = () => { clearTimeout(rsT); rsT = setTimeout(() => { NC.render.resize(); redraw = true; }, 60); };
   window.addEventListener('resize', onResize);
-  window.addEventListener('orientationchange', () => setTimeout(NC.render.resize, 250));
+  window.addEventListener('orientationchange', () => setTimeout(() => { NC.render.resize(); redraw = true; }, 250));
 
   applyQuality(); applyTouchUI(); syncSettingsUI(); updateMuteUI();
-  attract(); refreshMenu(); show('menu');
+  attract(); refreshMenu(); show('splash');
+  // מסך הפתיחה: שורת מצב קטנה למי שחוזר, והנחיה לפי סוג המכשיר
+  { const s = loadSave(), bits = ['v' + NC.VERSION]; if (s) bits.push(`${s.done.length}/${NC.MISSIONS.length} missions`); if (NC.meta.count()) bits.push(`🏆 ${NC.meta.count()}/${NC.meta.total}`); if (NC.meta.profile.legend) bits.push('👑 Legend unlocked'); $('splashFoot').textContent = bits.join(' · '); if (touchUI) $('splashGo').textContent = 'Tap to start'; }
   requestAnimationFrame((t) => { last = t; frame(t); });
 
   // גישה לבדיקות אוטומטיות בלבד
   window.__nc = {
     NC, get state() { return state; }, get screen() { return screen; }, set timeScale(v) { timeScale = clamp(v | 0, 1, 12); }, set bot(f) { bot = f; },
-    startGame, pause, resume, toMenu, loadSave, showEnding, perf: () => ({ avgMs, autoLevel, quality: NC.render.quality }),
+    startGame, pause, resume, toMenu, loadSave, migrate, showEnding, leaveSplash, perf: () => ({ avgMs, autoLevel, quality: NC.render.quality }),
   };
 })();

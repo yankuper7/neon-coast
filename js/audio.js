@@ -70,9 +70,9 @@
   const loadRadio = () => { const r = NC.store.get('neonCoast.radio', null); if (RADIO.includes(r)) return r; return NC.store.get('neonCoast.station', 1) === 0 ? 'off' : 'local'; };
 
   // צלילי ממשק נשמעים גם בתפריט הראשי; GAPS = מרווח מינימלי (באלפיות שנייה) בין שתי השמעות של אותו צליל
-  const UI_SOUNDS = { click: 1, back: 1, hover: 1, toggle: 1, start: 1, deny: 1, erase: 1, pauseIn: 1, pauseOut: 1, accept: 1, decline: 1, brief: 1, radio: 1, fanfare: 1, firework: 1, toast: 1 };
+  const UI_SOUNDS = { ach: 1, buy: 1, wipe: 1, click: 1, back: 1, hover: 1, toggle: 1, start: 1, deny: 1, erase: 1, pauseIn: 1, pauseOut: 1, accept: 1, decline: 1, brief: 1, radio: 1, fanfare: 1, firework: 1, toast: 1 };
   const GAPS = { crash: 110, thud: 150, honk: 400, horn: 250, step: 180, stepSoft: 180, wade: 220, spark: 80, tick: 200, click: 40, thunder: 800, hover: 45, toast: 160, toastGood: 160, toastWarn: 160, objective: 300,
-    crackle: 70, yelp: 450, bump: 140, rustle: 260, dispatch: 2600, warn: 900, brake: 800, gear: 230, hideTick: 900, lowhp: 1000, alarm: 600, beep: 650, handbrake: 320, whistle: 1600, hurt: 260, zone: 2000, deny: 250, firework: 120 };
+    crackle: 70, yelp: 450, bump: 140, nitroLoop: 180, rev: 260, drop: 500, slip: 500, alert: 700, stun: 600, charge: 500, ach: 900, rustle: 260, dispatch: 2600, warn: 900, brake: 800, gear: 230, hideTick: 900, lowhp: 1000, alarm: 600, beep: 650, handbrake: 320, whistle: 1600, hurt: 260, zone: 2000, deny: 250, firework: 120 };
   const S = NC.Sound = {
     ctx: null, master: null, sfx: null, mus: null, amb: null, rev: null, musFilter: null, radioGain: null, noiseBuf: null,
     muted: !!NC.store.get('neonCoast.muted', false), quiet: false, last: {},
@@ -153,7 +153,7 @@
       if (gap && this.last[name] && now - this.last[name] < gap) return;
       this.last[name] = now; this.lastAny = now;
       let D = this.sfx;
-      if (x != null && c.createStereoPanner && NC.cam) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, (x - NC.cam.x) / 650)); p.connect(this.sfx); D = p; }
+      if (x != null && c.createStereoPanner && NC.cam) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, (x - NC.cam.x) / 650)); p.connect(this.sfx); D = p; setTimeout(() => { try { p.disconnect(); } catch (e) { /* כבר נותק */ } }, 4000); } // מנתקים אחרי שהצליל נגמר – שלא יצטברו צמתים במשחק ארוך
       const seq = (notes, st, type, v, len, d0 = 0) => notes.forEach((f, i) => this.tone(f, len, type, v, null, d0 + i * st, D));
       switch (name) {
         case 'crash': this.noise(0.28, 0.34 * vol, 950, 0, 'lowpass', D); this.noise(0.12, 0.16 * vol, 2800, 0, 'bandpass', D, 2); this.tone(95, 0.2, 'square', 0.13 * vol, 48, 0, D); break;
@@ -231,6 +231,23 @@
         case 'medal': seq([784, 988, 1175, 1568], 0.09, 'triangle', 0.1, 0.3); this.tone(392, 0.6, 'sawtooth', 0.04); break;
         case 'fanfare': seq([523, 523, 523, 659, 784, 659, 784, 1046], 0.16, 'triangle', 0.13, 0.36); seq([262, 330, 392, 523], 0.32, 'sawtooth', 0.05, 0.5); seq([1046, 1318, 1568, 2093], 0.12, 'sine', 0.06, 0.6, 1.3); break;
         case 'firework': this.tone(500 + Math.random() * 300, 0.45, 'sine', 0.025 * vol, 1700 + Math.random() * 500); this.noise(0.6, 0.22 * vol, 1800 + Math.random() * 1500, 0.45, 'bandpass', D, 0.6); this.tone(90, 0.3, 'sine', 0.12 * vol, 45, 0.45, D); for (let i = 0; i < 6; i++) this.noise(0.03, 0.06 * vol, 5000, 0.6 + Math.random() * 0.6, 'highpass', D); break;
+        // --- גרסה 3: ניטרו, אויבים, בוסים, כוכבים והישגים ---
+        case 'nitro': this.noise(0.5, 0.2, 2600, 0, 'bandpass', null, 0.7); this.tone(180, 0.5, 'sawtooth', 0.09, 760); this.tone(90, 0.4, 'square', 0.05, 240); break;
+        case 'nitroLoop': this.noise(0.26, 0.085, 3400 + Math.random() * 600, 0, 'bandpass', null, 0.8); this.tone(420 + Math.random() * 40, 0.24, 'sawtooth', 0.02, 470); break;
+        case 'nitroOff': this.tone(600, 0.25, 'sawtooth', 0.04, 160); this.noise(0.2, 0.06, 1400); break;
+        case 'alert': this.tone(990, 0.09, 'square', 0.06, null, 0, D); this.tone(1320, 0.14, 'square', 0.06, null, 0.1, D); break;
+        case 'drop': this.tone(520, 0.14, 'sine', 0.05 * vol, 180, 0, D); this.noise(0.12, 0.06 * vol, 700, 0.05, 'lowpass', D); break;
+        case 'slip': this.noise(0.5, 0.11, 1500, 0, 'bandpass', null, 4); this.tone(700, 0.4, 'sine', 0.04, 300); break;
+        case 'rev': this.tone(70 + 90 * vol, 0.28, 'sawtooth', 0.09 * vol, 110 + 150 * vol, 0, D); this.noise(0.22, 0.06 * vol, 500, 0, 'lowpass', D); break;
+        case 'charge': this.tone(110, 0.7, 'sawtooth', 0.13, 330, 0, D); this.noise(0.6, 0.14, 900, 0, 'lowpass', D); this.tone(880, 0.12, 'square', 0.05, null, 0, D); break;
+        case 'stun': seq([1568, 1318, 1568, 1318, 1046], 0.07, 'sine', 0.06, 0.12, 0.05); this.noise(0.3, 0.1, 3000, 0, 'highpass', D); break;
+        case 'bossDown': seq([196, 262, 330, 392, 523, 659, 784], 0.11, 'triangle', 0.12, 0.4, 0.5); this.tone(65, 1.6, 'sine', 0.2, 40, 0.2); break;
+        case 'stars1': this.tone(1046, 0.25, 'triangle', 0.09); break;
+        case 'stars2': seq([1046, 1318], 0.16, 'triangle', 0.09, 0.25); break;
+        case 'stars3': seq([1046, 1318, 1568], 0.16, 'triangle', 0.1, 0.3); this.tone(2093, 0.5, 'sine', 0.06, null, 0.5); break;
+        case 'ach': seq([784, 988, 1175, 1568, 1976], 0.08, 'triangle', 0.1, 0.3); this.tone(392, 0.7, 'sawtooth', 0.035); break;
+        case 'buy': seq([659, 880, 1318], 0.07, 'square', 0.045, 0.14); this.noise(0.03, 0.09, 3000, 0.2, 'bandpass', null, 5); this.noise(0.03, 0.09, 3400, 0.27, 'bandpass', null, 5); break;
+        case 'wipe': this.noise(0.35, 0.05, 1800, 0, 'bandpass', null, 0.6); this.tone(300, 0.3, 'sine', 0.03, 900); break;
         case 'thunder': this.noise(2.6, 0.5 * vol, 240, 0, 'lowpass'); this.noise(0.5, 0.3 * vol, 900, 0, 'lowpass'); this.tone(52, 2, 'sine', 0.22 * vol, 30); break;
       }
     },

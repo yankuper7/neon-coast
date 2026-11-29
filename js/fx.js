@@ -55,12 +55,19 @@
     confetti(x, y, n) {
       for (let i = 0; i < n; i++) { const a = rand(0, 6.283), s = rand(60, 330); const p = this.add(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(1, 2.2), rand(2.5, 4.5), pick(PARTY), 0, 1, false, CONF); p.spin = rand(-12, 12); p.drag = 2.2; p.wind = 0.4; }
     },
-    explosion(x, y) {
-      for (let i = 0; i < 26; i++) { const p = this.add(x, y, rand(-260, 260), rand(-260, 260), rand(0.4, 0.9), rand(5, 11), pick(FIRE), 8, 1, true, SOFT); p.drag = 4; }
-      for (let i = 0; i < 12; i++) { const p = this.add(x + rand(-22, 22), y + rand(-22, 22), rand(-45, 45), rand(-70, -10), rand(1.2, 2.4), rand(11, 18), '#3a3a3a', 24, 0.55, false, SOFT); p.wind = 1; p.drag = 1.4; }
-      this.sparks(x, y, 22, 520);
-      this.debris(x, y, 14, '#555555', 380);
-      const r = this.ring(x, y, 20, '#fff1c4', 520, 0.38); r.glow = true;
+    // פיצוץ: הבזק לבן, כדור אש, עשן שמיתמר, ניצוצות, שברים ושני גלי הדף. k = גודל (1 רגיל)
+    explosion(x, y, k) {
+      k = k || 1;
+      const n = Math.round(26 * Math.min(1.6, k));
+      const core = this.add(x, y, 0, 0, 0.16, 26 * k, '#fffbe0', 260 * k, 1, true, SOFT); core.drag = 0;
+      for (let i = 0; i < n; i++) { const a = rand(0, 6.283), s = rand(60, 300) * k; const p = this.add(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.4, 0.9), rand(5, 11) * k, pick(FIRE), 8, 1, true, SOFT); p.drag = 4; }
+      for (let i = 0; i < Math.round(12 * k); i++) { const p = this.add(x + rand(-22, 22) * k, y + rand(-22, 22) * k, rand(-45, 45), rand(-70, -10), rand(1.2, 2.4), rand(11, 18) * k, '#3a3a3a', 24, 0.55, false, SOFT); p.wind = 1; p.drag = 1.4; }
+      this.sparks(x, y, Math.round(22 * k), 520 * k);
+      this.debris(x, y, Math.round(14 * k), '#555555', 380 * k);
+      const r = this.ring(x, y, 20, '#fff1c4', 520 * k, 0.38); r.glow = true;
+      const r2 = this.ring(x, y, 8, '#ff9d3d', 300 * k, 0.6); r2.glow = true;
+      // גחלים שנופלות לאט אחרי הפיצוץ
+      for (let i = 0; i < Math.round(8 * k); i++) { const a = rand(0, 6.283), s = rand(120, 380) * k; const p = this.add(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.9, 1.6), rand(1.5, 2.6), '#ffb347', -1, 1, true, SOFT); p.drag = 2.2; p.wind = 0.3; }
     },
     sparkle(x, y, color, n) {
       for (let i = 0; i < n; i++) { const a = rand(0, 6.283), s = rand(30, 150); const p = this.add(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.4, 0.9), rand(2, 4), color, -2, 1, true, SOFT); p.drag = 3; }

@@ -21,6 +21,7 @@
       <div class="chips">
         <div class="chip" id="hudClock">15:00</div>
         <div class="chip" id="hudWx" title="Weather">☀️</div>
+        <div class="chip hidden" id="hudMode" title="Legend mode">👑</div>
         <div class="chip hidden" id="hudFps">60</div>
       </div>
     </div>
@@ -35,9 +36,11 @@
       <div class="stars" id="hudStars" aria-label="Wanted level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
       <div class="bar"><span class="ico">❤</span><div class="track"><div id="barHp" class="fill hp"></div></div></div>
       <div class="bar hidden" id="carBox"><span class="ico" id="carName">Car</span><div class="track"><div id="barCar" class="fill car"></div></div><b id="carSpeed">0</b><i>km/h</i></div>
+      <div class="bar hidden" id="nitroBox"><span class="ico">⚡</span><div class="track"><div id="barNitro" class="fill nitro"></div></div></div>
     </div>
 
     <div id="hudCenter">
+      <div id="bossBar" class="hidden"><div class="boss-name"><span id="bossName"></span><i id="bossPhase"></i></div><div class="boss-track"><div id="bossFill"></div></div></div>
       <div id="timer" class="hidden">0:00</div>
       <div id="progress" class="hidden"></div>
       <div id="toasts"></div>
@@ -55,6 +58,7 @@
   <div id="touch" class="hidden">
     <button id="btnAct" class="pad small hidden" aria-label="Action">🚕</button>
     <button id="btnHorn" class="pad small hidden" aria-label="Horn">📣</button>
+    <button id="btnNitro" class="pad small hidden" aria-label="Nitro">⚡</button>
     <button id="btnBrake" class="pad mid hidden" aria-label="Handbrake">DRIFT</button>
     <button id="btnEnter" class="pad big" aria-label="Enter or exit car">🚗</button>
     <button id="btnGas" class="pad pedal hidden" aria-label="Gas">▲</button>
@@ -64,9 +68,23 @@
   <div id="banner" class="hidden"><div id="bannerTitle"></div><div id="bannerSub"></div><div id="bannerLines"></div></div>
   <div id="dead" class="hidden"><div id="deadText"></div></div>
   <div id="fade"></div>
+  <div id="wipe" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <!-- ===== Title screen ===== -->
+  <div id="splash" class="screen splash">
+    <div class="splash-bar top" aria-hidden="true"></div>
+    <div class="splash-bar bottom" aria-hidden="true"></div>
+    <div class="splash-logo">
+      <div class="sun big"></div>
+      <h1 class="title"><span class="l1"><b>N</b><b>E</b><b>O</b><b>N</b></span><span class="l2">COAST</span></h1>
+      <p class="splash-tag">Open city · Fast cars · Pink sunsets</p>
+    </div>
+    <button class="splash-go" id="splashGo">Press any key</button>
+    <p class="splash-foot" id="splashFoot"></p>
+  </div>
 
   <!-- ===== Main menu ===== -->
-  <div id="menu" class="screen menu">
+  <div id="menu" class="screen menu hidden">
     <div class="menu-card">
       <div class="logo">
         <div class="sun"></div>
@@ -75,9 +93,11 @@
       <p class="tagline">Open city · Fast cars · Pink sunsets</p>
       <button class="btn primary hidden" id="btnContinue"><span>Continue</span><small id="saveInfo"></small></button>
       <button class="btn" id="btnNew">New Game</button>
+      <button class="btn legend hidden" id="btnLegend"><span>👑 New Game+ · Legend</span><small>A tougher city, bigger pay – your upgrades come along</small></button>
+      <button class="btn" id="btnTrophies"><span>Trophies</span><small id="trophyInfo"></small></button>
       <button class="btn" id="btnSettings">Settings</button>
       <button class="btn" id="btnHowto">How to Play</button>
-      <p class="foot">v2.1 · plays offline · progress saves automatically</p>
+      <p class="foot">v3.0 · plays offline · progress saves automatically</p>
     </div>
   </div>
 
@@ -94,8 +114,8 @@
         </section>
         <section>
           <h3>Graphics</h3>
-          <div class="seg" data-key="quality"><button data-v="auto">Auto</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div>
-          <label class="toggle"><input type="checkbox" data-key="shake"><i></i><span>Camera shake</span></label>
+          <div class="seg" data-key="quality"><button data-v="auto">Auto</button><button data-v="lowest">Min</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div>
+          <label class="toggle"><input type="checkbox" data-key="shake"><i></i><span>Screen shake and flashes</span></label>
           <label class="toggle"><input type="checkbox" data-key="showFps"><i></i><span>Show FPS</span></label>
         </section>
         <section>
@@ -131,19 +151,19 @@
         <section>
           <h3>Driving</h3>
           <p><kbd>↑</kbd> gas · <kbd>↓</kbd> brake / reverse · <kbd>←</kbd><kbd>→</kbd> steer</p>
-          <p><kbd>Space</kbd> handbrake · <kbd>H</kbd> horn · <kbd>R</kbd> music</p>
+          <p><kbd>Space</kbd> handbrake · <kbd>Shift</kbd> nitro · <kbd>H</kbd> horn · <kbd>R</kbd> music</p>
           <p><kbd>E</kbd> get out · <kbd>T</kbd> taxi fares / retry a mission</p>
         </section>
         <section>
           <h3>Phone and tablet</h3>
           <p>Drag anywhere on the screen like a joystick. In a car, the car drives where you point.</p>
-          <p>🚗 gets in and out · DRIFT is the handbrake · 📣 is the horn.</p>
+          <p>🚗 gets in and out · DRIFT is the handbrake · 📣 is the horn · ⚡ is the nitro.</p>
           <p>Prefer pedals? Switch to <b>Pedals</b> in Settings.</p>
         </section>
         <section>
           <h3>Gamepad</h3>
           <p>Left stick – move and steer · RT gas · LT brake</p>
-          <p>A in / out · B handbrake · X horn · Y action · Start pause</p>
+          <p>A in / out · B handbrake · LB nitro · X horn · Y action · Start pause</p>
         </section>
       </div>
       <ul class="tips">
@@ -154,6 +174,10 @@
         <li><b>Higher stars:</b> officers get out and chase you on foot. At four stars they ram you, block roads and send a helicopter.</li>
         <li><b>Traffic lights:</b> the city stops on red. You do not have to – but a patrol car might notice a crash.</li>
         <li><b>Weather:</b> wet roads are slippery. Brake earlier in the rain.</li>
+        <li><b>Stars ★:</b> every mission is rated one to three stars by how fast you finish. Replay any finished mission from the pause menu to beat your own time.</li>
+        <li><b>Road items:</b> drive over 🔧 repairs, ⚡ nitro, 🛡 shields, 🍩 donuts (one wanted star less) and 💵 cash. They come back after a while.</li>
+        <li><b>Upgrades 🔧:</b> after Mickey's first job his garage sells nitro, a ram bar, armor, all-weather tires and a police scanner. They work in every car you drive.</li>
+        <li><b>Viper's crew:</b> runners flee from you, bruisers ram you, tankers drop oil – and each boss has a weak moment. Read the briefing.</li>
         <li><b>Side jobs:</b> press <kbd>T</kbd> in a taxi for endless fares, and look for 🏁 time trials while driving.</li>
         <li><b>🦩 Golden flamingos:</b> 15 are hidden around the city, worth $150 each.</li>
         <li><b>Music:</b> every district has its own tune. <kbd>R</kbd> switches between City Sound, four car radio stations and silence.</li>
@@ -180,6 +204,7 @@
             <button class="btn" id="btnPauseSettings">Settings</button>
             <button class="btn" id="btnPauseHowto">How to Play</button>
           </div>
+          <button class="btn" id="btnPauseTrophies">🏆 Trophies</button>
           <button class="btn hidden" id="btnEnding">🎬 Watch the ending</button>
           <button class="btn" id="btnQuit">Save and quit to menu</button>
         </div>
@@ -196,11 +221,38 @@
       </div>
       <p id="briefText" class="brief-text"></p>
       <p class="reward"><span>Reward</span><b id="briefReward"></b></p>
+      <p class="note goal hidden" id="briefGoal"></p>
       <p class="note hidden" id="briefNote"></p>
       <div class="btn-row">
         <button class="btn" id="btnDecline">Not now</button>
         <button class="btn primary" id="btnAccept">Let's go!</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ===== Upgrade garage ===== -->
+  <div id="shop" class="screen hidden">
+    <div class="panel wide brief">
+      <div class="brief-head">
+        <div class="avatar shop-av">🔧</div>
+        <div><div class="who">Mickey's Garage</div><h2>Upgrades</h2></div>
+      </div>
+      <p class="brief-text" id="shopText">Whatever I bolt on moves with you – it works in every car you drive.</p>
+      <div id="shopList" class="shop-list"></div>
+      <p class="reward"><span>Your cash</span><b id="shopMoney"></b></p>
+      <button class="btn primary" id="btnShopClose">Back to the street</button>
+    </div>
+  </div>
+
+  <!-- ===== Trophies ===== -->
+  <div id="trophies" class="screen hidden">
+    <div class="panel xwide">
+      <h2>Trophies</h2>
+      <p class="trophy-sum" id="trophySum"></p>
+      <div class="ach-grid" id="achGrid"></div>
+      <h3 class="rec-title">Personal bests</h3>
+      <div class="rec-grid" id="recGrid"></div>
+      <button class="btn primary" id="btnTrophiesBack">Back</button>
     </div>
   </div>
 
@@ -218,7 +270,7 @@
     <div class="end-card">
       <p class="end-kicker">Story complete</p>
       <h1 class="end-title"><span class="l1">THE CITY</span><span class="l2">IS YOURS</span></h1>
-      <p class="end-text">From a little pink compact outside Aunt Rosa's house to the biggest job the port has ever seen – you drove every mile of it. Neon Coast has a new legend.</p>
+      <p class="end-text" id="endText">From a little pink compact outside Aunt Rosa's house to the night you ran Viper off the road – you drove every mile of it. Neon Coast has a new legend.</p>
       <div class="end-quotes" id="endQuotes"></div>
       <div class="end-rank"><span>They call you</span><b id="endRank"></b></div>
       <div class="stat-grid end-stats" id="endStats"></div>
@@ -244,11 +296,13 @@
   </div>
 
   <script src="js/util.js"></script>
+  <script src="js/meta.js"></script>
   <script src="js/map.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/weather.js"></script>
   <script src="js/fx.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/foes.js"></script>
   <script src="js/missions.js"></script>
   <script src="js/render.js"></script>
   <script src="js/main.js"></script>

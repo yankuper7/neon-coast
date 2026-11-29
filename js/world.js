@@ -14,6 +14,9 @@
     van: { name: 'Truck', len: 74, wid: 32, acc: 400, max: 290, grip: 6, steer: 2.2, hp: 230, mass: 2.2 },
     taxi: { name: 'Taxi', len: 56, wid: 26, acc: 560, max: 370, grip: 7, steer: 2.8, hp: 120, mass: 1 },
     police: { name: 'Police', len: 56, wid: 26, acc: 760, max: 480, grip: 8.5, steer: 3.0, hp: 170, mass: 1.2 },
+    // רכבי הבוסים (look = איזה מרכב לצייר). לא מופיעים בתנועה הרגילה
+    armored: { name: 'Iron Bull', look: 'van', len: 88, wid: 38, acc: 560, max: 360, grip: 7, steer: 2.3, hp: 620, mass: 4.2 },
+    viper: { name: 'Viper GT', look: 'sports', len: 60, wid: 27, acc: 900, max: 560, grip: 9, steer: 3.2, hp: 130, mass: 1.05 },
   };
   const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#ecf0f1', '#34495e', '#e67e22', '#9b59b6', '#1abc9c', '#ff7eb6', '#95a5a6', '#c0392b', '#16a085'];
   const SHIRTS = ['#e74c3c', '#3498db', '#f1c40f', '#ecf0f1', '#2ecc71', '#ff7eb6', '#9b59b6', '#e67e22', '#1abc9c', '#34495e'];
@@ -28,7 +31,8 @@
   // כמה תנועה והולכי רגל לדמות – הממשק מקטין את זה במכשירים חלשים
   const SIM = NC.sim = { cars: 26, peds: 36 };
   let uid = 0;
-  const newStats = () => ({ dist: 0, crashes: 0, wrecked: 0, pedsHit: 0, busted: 0, wasted: 0, evaded: 0, maxStars: 0, jobs: 0, earned: 0, topSpeed: 0, stolen: 0 });
+  const newStats = () => ({ dist: 0, crashes: 0, wrecked: 0, pedsHit: 0, busted: 0, wasted: 0, evaded: 0, maxStars: 0, jobs: 0, earned: 0, topSpeed: 0, stolen: 0, items: 0, nitro: 0, slips: 0, evadeMax: 0, bosses: 0, spent: 0 });
+  const newUps = () => ({ nitro: 0, ram: 0, armor: 0, tires: 0, scanner: 0 });
 
   function resetWorld(save) {
     const home = M.special.home;
@@ -45,10 +49,17 @@
       playTime: save ? save.playTime || 0 : 0, stats: Object.assign(newStats(), save && save.stats), best: Object.assign({}, save && save.best), fails: Object.assign({}, save && save.fails),
       player: { x: px, y: py, ang: pang, vx: 0, vy: 0, hp: save && save.hp > 5 ? Math.min(100, save.hp) : 100, car: null, walk: 0, stun: 0 },
       shake: 0, dead: null, mission: null, starFlash: 0, hurtFlash: 0, spawnT: 0, attract: false, lastCrash: 0, ended: !!(save && save.ended),
+      // גרסה 3: מצב משחק, שדרוגים, כוכבים וזמני שיא למשימות, חפצים ומפגעים על הכביש, אפקטי מסך
+      mode: save && save.mode === 'legend' ? 'legend' : 'story', ups: Object.assign(newUps(), save && save.ups), stars: Object.assign({}, save && save.stars), bestT: Object.assign({}, save && save.bestT),
+      items: [], hazards: [], nitro: 1, nitroBonus: 0, nitroOn: false, flash: 0, hitStop: 0, slowmo: 0, kick: 0,
     });
+    if (NC.foes) NC.foes.reset();
     for (const s of M.parkSpots) makeCar(pick(['compact', 'sedan', 'sedan', 'pickup', 'sports', 'van', 'compact', 'muscle']), s.x, s.y, s.ang, { parked: true });
     // רכב ראשון ליד הבית
     makeCar('compact', home.x + 90, home.y + 20, 0, { parked: true, color: '#ff7eb6' });
+    // שלל הבוסים: מי שניצח אותם מוצא את הרכב שלהם חונה ומחכה
+    if (G.done.includes('viper')) makeCar('viper', home.x - 90, home.y + 20, 0, { parked: true, color: '#7dff3d' });
+    if (G.done.includes('bull')) makeCar('armored', M.special.docks.x + 95, M.special.docks.y + 20, 0, { parked: true, color: '#59636e' });
     // הרכב שבו נשמר המשחק
     if (save && save.car && CARS[save.car.type]) {
       G.cars = G.cars.filter((c) => Math.hypot(c.x - px, c.y - py) > 80);
@@ -67,6 +78,7 @@
       weather: Wx.serialize(), pos: { x: Math.round(P.x), y: Math.round(P.y), ang: +P.ang.toFixed(2) }, hp: Math.round(P.hp),
       car: c && !c.dead && !c.burnT && !c.tag ? { type: c.type, color: c.color, hp: Math.round(c.hp) } : null,
       stats: G.stats, best: G.best, fails: G.fails, ended: !!G.ended,
+      mode: G.mode, ups: G.ups, stars: G.stars, bestT: G.bestT,
     };
   }
 
@@ -78,7 +90,7 @@
       color: opts.color || (type === 'taxi' ? '#ffd23f' : type === 'police' ? '#f4f6f8' : pick(COLORS)),
       driver: opts.driver || null, ai: null, parked: !!opts.parked, tag: opts.tag || null,
       burnT: 0, dead: false, hitT: 0, seed: Math.random() * 1000, brake: false, sk: null, steerVis: 0, roll: 0, ground: M.ROAD, blink: 0,
-      block: false, officer: null, byPlayer: -99, ramT: -99,
+      block: false, officer: null, byPlayer: -99, ramT: -99, oilT: 0, shieldT: 0, nos: false,
     };
     G.cars.push(c);
     return c;
@@ -95,16 +107,18 @@
     const rx = -fy, ry = fx;
     vf = c.vx * fx + c.vy * fy;
     let vr = c.vx * rx + c.vy * ry;
-    const power = (c.hp < d.hp * 0.25 ? 0.6 : 1) * (c.boost || 1);
+    const bst = (c.boost || 1) * (c.nos ? 1.3 : 1), tires = G.player.car === c && G.ups.tires > 0;
+    const power = (c.hp < d.hp * 0.25 ? 0.6 : 1) * bst * (c.nos ? 1.5 : 1);
     const ground = M.tileAt(c.x, c.y);
-    const soft = ground === M.WATER ? 0.45 : ground === M.SAND || ground === M.GLADE ? 0.75 : 1;
+    const soft = ground === M.WATER ? 0.45 : ground === M.SAND || ground === M.GLADE ? (tires ? 0.93 : 0.75) : 1;
     c.brake = false;
-    if (c.thr > 0) vf += (vf < -5 ? d.acc * 2.2 : d.acc * power * soft * (1 - clamp(vf / (d.max * (c.boost || 1)), 0, 1) * 0.85)) * c.thr * dt;
+    if (c.thr > 0) vf += (vf < -5 ? d.acc * 2.2 : d.acc * power * soft * (1 - clamp(vf / (d.max * bst), 0, 1) * 0.85)) * c.thr * dt;
     else if (c.thr < 0) { vf += (vf > 5 ? -d.acc * 2.4 : -d.acc * 0.6 * (1 - clamp(-vf / (d.max * 0.4), 0, 1))) * -c.thr * dt; c.brake = vf > 5; }
     else { const dec = 130 * dt; vf = Math.abs(vf) < dec ? 0 : vf - Math.sign(vf) * dec; }
     vf -= vf * (soft < 0.5 ? 2.6 : soft < 1 ? 0.9 : 0.25) * dt;
-    let grip = d.grip * (ground === M.ROAD ? Wx.grip() : 1);
+    let grip = d.grip * (ground === M.ROAD && !tires ? Wx.grip() : 1);
     if (c.hb) { grip *= 0.16; vf -= vf * 1.7 * dt; c.brake = true; }
+    if (c.oilT > 0) { c.oilT -= dt; grip *= 0.07; } // כתם שמן: כמעט בלי אחיזה לשנייה
     c.slip = Math.abs(vr);
     c.steerVis += (c.steer - c.steerVis) * Math.min(1, dt * 12);
     c.roll += (clamp(vr * 0.012 + c.steer * vf * 0.004, -2.2, 2.2) - c.roll) * Math.min(1, dt * 8);
@@ -147,15 +161,21 @@
     if (impact > 240) Fx.debris(x, y, Math.min(8, Math.round(impact / 90)), c.color, impact * 0.8);
     if (P.car === c) {
       G.shake = Math.max(G.shake, Math.min(14, impact / 30));
-      if (impact > 200 && G.time - G.lastCrash > 0.6) { G.stats.crashes++; G.lastCrash = G.time; NC.ui.buzz(Math.min(120, impact / 4)); }
+      if (impact > 200 && G.time - G.lastCrash > 0.6) { G.stats.crashes++; G.lastCrash = G.time; NC.ui.buzz(Math.min(120, impact / 4)); if (impact > 360) { G.hitStop = Math.max(G.hitStop, 0.045); G.kick = Math.max(G.kick, 0.5); } } // התנגשות קשה: המסך "נעצר" לרגע
     }
   }
 
+  // פגיעה בנהג מהתנגשות: לכל היותר פעם בחצי שנייה ועד תקרה – רכב שנמחץ שוב ושוב אל קיר לא הורג ברגע
+  function crashHurt(v) { if (G.time - (G.crashAt || -9) < 0.5) return; G.crashAt = G.time; hurtPlayer(Math.min(v, 24)); }
   function damageCar(c, amt) {
-    if (c.dead || amt <= 0) return;
+    if (c.dead || amt <= 0 || c.shieldT > 0 || c.graceT > 0) return; // graceT: רגע של חסד אחרי מכה מבוס, שלא יימחץ אל הקיר בבת אחת
+    // אויבים: שריון הבוס (או נקודת התורפה שלו כשהוא המום), ותקרה לנזק ממכה אחת – שגם רכב משודרג לא יגמור קרב בנגיחה אחת
+    if (c.ai && c.ai.foe) amt = Math.min(amt * c.ai.foe.armor, c.maxHp * (c.ai.foe.boss ? 0.14 : 0.6));
+    else if (G.player.car === c && G.ups.armor) amt *= [1, 0.78, 0.6][G.ups.armor];
     c.hp -= amt; c.hitT = 0.15;
     if (c.hp <= 0 && !c.burnT) {
-      c.hp = 0; c.burnT = 4.5;
+      c.hp = 0; c.burnT = c.ai && c.ai.foe && c.ai.foe.boss ? 2.6 : 4.5;
+      if (c.ai && c.ai.foe && NC.foes) NC.foes.onDown(c);
       if (c.driver === 'ai' || c.ai) ejectDriver(c, true);
       if (G.player.car === c) { NC.ui.toast('🔥 The car is on fire! Get out!', 'warn'); NC.Sound.play('alarm'); }
     } else if (c.hp < c.d.hp * 0.3 && c.driver === 'ai' && !c.tag && !(c.ai && (c.ai.cop || c.ai.racer)) && Math.random() < 0.4) ejectDriver(c, true);
@@ -164,7 +184,7 @@
   function collideStatic(c) {
     const r = circles(c, CX, CY);
     const ti = Math.floor(c.x / T), tj = Math.floor(c.y / T);
-    const mine = G.player.car === c, dm = mine ? NC.diff().dmg : 1;
+    const mine = G.player.car === c, dm = mine ? NC.diff().dmg : c.ai && c.ai.foe ? 0.5 : 1; // אויבים לא מחסלים את עצמם על הקירות
     for (let j = tj - 1; j <= tj + 1; j++) for (let i = ti - 1; i <= ti + 1; i++) {
       if (!M.inb(i, j)) continue;
       const k0 = M.idx(i, j);
@@ -181,7 +201,7 @@
             nx = mn === l ? -1 : mn === rr2 ? 1 : 0; ny = nx ? 0 : mn === t ? -1 : 1; pen = mn + r;
           } else { nx = dx / d; ny = dy / d; pen = r - d; }
           const imp = bump(c, nx, ny, pen, k, 0.2);
-          if (imp > 90) { damageCar(c, (imp - 90) * 0.085 * dm); impactFx(c, px, py, imp); if (mine && imp > 260) hurtPlayer((imp - 260) * 0.04); }
+          if (imp > 90) { if (c.ai && c.ai.foe && NC.foes.onWall(c, imp, px, py)) { /* הבוס מטפל בזה בעצמו */ } else damageCar(c, (imp - 90) * 0.085 * dm); impactFx(c, px, py, imp); if (mine && imp > 260) crashHurt((imp - 260) * 0.04); }
           else if (mine && imp > 45) impactFx(c, px, py, imp);
           circles(c, CX, CY);
         }
@@ -230,14 +250,21 @@
       // ניידת שנוגחת בשחקן מזיקה לרכב שלו רק חצי – אחרת מרדף נגמר תוך שניות ברכב שרוף
       const copHit = mine && (P.car === a ? b : a).type === 'police' && !!((P.car === a ? b : a).ai && (P.car === a ? b : a).ai.cop) ? 0.5 : 1;
       // רכבי המטרה במשימת ההריסה נפגעים יותר מנגיחות השחקן – שלא יהפוך למרדף ארוך ומייגע
-      const ea = mine && a.tag === 'enemy' ? 1.6 : 1, eb = mine && b.tag === 'enemy' ? 1.6 : 1;
-      damageCar(a, (imp - 80) * 0.07 * (mb / tot) * 2 * (P.car === a ? dm * copHit : ea)); damageCar(b, (imp - 80) * 0.07 * (ma / tot) * 2 * (P.car === b ? dm * copHit : eb));
+      // מגן הנגיחה (שדרוג): השחקן מכה חזק יותר וסופג פחות. אויבים שנוגחים בשחקן מזיקים קצת פחות מהמסה שלהם
+      const ram = mine ? [1, 1.5, 2][G.ups.ram] : 1, bar = mine ? [1, 0.75, 0.55][G.ups.ram] : 1;
+      const of = mine ? (P.car === a ? b : a).ai && (P.car === a ? b : a).ai.foe : null, foeHit = of ? (of.boss ? 0.34 : 0.6) : 1;
+      const ea = (mine && a.tag === 'enemy' ? 1.6 : 1) * (mine && P.car !== a ? ram : 1), eb = (mine && b.tag === 'enemy' ? 1.6 : 1) * (mine && P.car !== b ? ram : 1);
+      // חלק המסה מוגבל מלמטה, כדי שגם רכב קל יוכל לפגוע במשאית משוריינת
+      const sa2 = Math.max(0.3, mb / tot) * 2, sb2 = Math.max(0.3, ma / tot) * 2;
+      const pals = a.ai && a.ai.foe && b.ai && b.ai.foe; // שני אויבים שנתקעו זה בזה לא נפגעים – אחרת הם מחסלים את עצמם בדרך אל השחקן
+      if (!pals) { damageCar(a, (imp - 80) * 0.07 * sa2 * (P.car === a ? dm * copHit * bar * foeHit : ea)); damageCar(b, (imp - 80) * 0.07 * sb2 * (P.car === b ? dm * copHit * bar * foeHit : eb)); }
+      if (NC.foes && ((a.ai && a.ai.foe) || (b.ai && b.ai.foe))) NC.foes.onHit(a, b, imp);
       impactFx(mine ? P.car : a, (a.x + b.x) / 2, (a.y + b.y) / 2, imp);
       if (mine) {
         const other = P.car === a ? b : a;
         other.byPlayer = G.time;
         if (imp > 140 && (P.car === a ? sa : sb) > 70) other.ramT = G.time; // השחקן הוא שנגח
-        if (imp > 260) hurtPlayer((imp - 260) * 0.03);
+        if (imp > 260) crashHurt((imp - 260) * 0.03);
         const copCar = other.type === 'police' && (other.ai || other.block);
         const iRammed = (P.car === a ? sa : sb) >= (P.car === a ? sb : sa) * 0.9; // ניידת שנגחה בשחקן אינה עבירה שלו
         if (copCar && imp > 140 && iRammed) crime(G.wanted < 1 ? (imp > 260 ? 2 : 1) : G.wanted < 2 ? 1 : imp > 300 && G.wanted < 3 ? 1 : 0); // נגיעה קלה בניידת = כוכב אחד, נגיחה של ממש = שניים; התנגשויות במרדף לא מעלות מעבר לשלושה
@@ -251,14 +278,15 @@
   function explodeCar(c) {
     const wasCop = c.type === 'police' && (c.ai || c.block);
     c.dead = true; c.burnT = 0; c.color = '#2b2b2b'; c.driver = null; c.ai = null; c.block = false;
-    if (nearPlayer(c.x, c.y)) { NC.Sound.play('boom', 1, c.x); G.shake = Math.max(G.shake, 16); NC.ui.buzz(200); }
-    Fx.explosion(c.x, c.y);
+    const big = c.type === 'armored' || c.type === 'viper';
+    if (nearPlayer(c.x, c.y)) { NC.Sound.play('boom', 1, c.x); G.shake = Math.max(G.shake, big ? 26 : 16); G.flash = Math.max(G.flash, big ? 0.9 : 0.45); G.hitStop = Math.max(G.hitStop, big ? 0.16 : 0.07); G.kick = 1; NC.ui.buzz(200); }
+    Fx.explosion(c.x, c.y, big ? 1.7 : 1);
     G.skids.push({ scorch: true, x1: c.x, y1: c.y, r: 60, life: 60 });
     const P = G.player;
     if (G.time - c.byPlayer < 8) { G.stats.wrecked++; if (wasCop) crime(1, true); }
     if (P.car === c) { P.car = null; hurtPlayer(1000); }
     else if (!P.car && Math.hypot(P.x - c.x, P.y - c.y) < 110) hurtPlayer(70);
-    for (const o of G.cars) { if (o === c || o.dead) continue; const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < 130 && d > 0.1) { damageCar(o, 60); o.vx += (o.x - c.x) / d * 200; o.vy += (o.y - c.y) / d * 200; o.parked = false; } }
+    for (const o of G.cars) { if (o === c || o.dead) continue; const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < 130 && d > 0.1) { damageCar(o, o.ai && o.ai.foe ? 22 : 60); o.vx += (o.x - c.x) / d * 200; o.vy += (o.y - c.y) / d * 200; o.parked = false; } }
     for (const p of G.peds) { const d = Math.hypot(p.x - c.x, p.y - c.y); if (d < 140 && d > 0.1) knockPed(p, (p.x - c.x) / d * 260, (p.y - c.y) / d * 260); else if (d < 500) fleePed(p, c.x, c.y); }
     if (NC.mission) NC.mission.onCarDestroyed(c);
   }
@@ -452,6 +480,11 @@
   function chooseDir(a, m, i, j, dir, usePlan) {
     const back = (dir + 2) % 4, opts = [];
     for (let d = 0; d < 4; d++) if ((m & DBIT[d]) && d !== back) opts.push(d);
+    if (a.flee) { // בורח: בוחר בכל צומת את הכיוון שמרחיק אותו הכי הרבה מהשחקן
+      let best = -1, bd = -1;
+      for (let d = 0; d < 4; d++) { if (!(m & DBIT[d])) continue; const f = a.flee[M.idx(i + DIRS[d][0], j + DIRS[d][1])] + (d === back ? -3 : 0) + (d === dir ? 0.5 : 0); if (f > bd) { bd = f; best = d; } }
+      if (best >= 0) return best;
+    }
     if (a.route) {
       let best = -1, bd = 1e9;
       for (let d = 0; d < 4; d++) { if (!(m & DBIT[d])) continue; const f = a.route[M.idx(i + DIRS[d][0], j + DIRS[d][1])]; if (f >= 0 && f + (d === back ? 0.5 : 0) < bd) { bd = f + (d === back ? 0.5 : 0); best = d; } }
@@ -488,7 +521,7 @@
       } else if (a.plan >= 0 && a.plan !== a.dir) { const turn = (a.plan - a.dir + 4) % 4; c.blink = turn === 1 ? 1 : turn === 3 ? -1 : 0; }
       const dx = DIRS[a.dir][0], dy = DIRS[a.dir][1];
       // רמזור: עוצרים לפני הצומת באדום, ובצהוב אם עוד אפשר
-      if (a.switched && !a.cop && a.panicT <= 0 && M.connCount(m) < 3) {
+      if (a.switched && !a.cop && !a.rush && a.panicT <= 0 && M.connCount(m) < 3) {
         const ni = ti + dx, nj = tj + dy;
         if (M.signalAt(ni, nj)) {
           const go = M.canGo(ni, nj, dy !== 0, G.time);
@@ -502,15 +535,15 @@
     }
     const diff = angDiff(Math.atan2(ty - c.y, tx - c.x), c.ang);
     c.steer = clamp(diff * 2.4, -1, 1);
-    let limit = a.panicT > 0 ? 330 : a.cruise * (1 - 0.18 * Wx.wet) * (a.hurryT > 0 ? 1.3 : 1);
-    if (!a.switched || Math.abs(diff) > 0.45) limit *= 0.55;
+    let limit = a.rush ? a.rush : a.panicT > 0 ? 330 : a.cruise * (1 - 0.18 * Wx.wet) * (a.hurryT > 0 ? 1.3 : 1);
+    if (!a.switched || Math.abs(diff) > 0.45) limit *= a.rush ? 0.62 : 0.55;
     a.redStop = stopD >= 0;
     if (stopD >= 0) limit = Math.min(limit, Math.sqrt(700 * stopD));
     if (a.panicT > 0) a.panicT -= dt;
     if (a.ghostT > 0) a.ghostT -= dt;
     if (a.hurryT > 0) a.hurryT -= dt;
     if (a.passT > 0) { a.passT -= dt; if (a.passT <= 0) a.ignore = null; }
-    const ob = a.ghostT > 0 ? null : blockedAhead(c, 34 + Math.abs(c.speed) * 0.55, a.ignore);
+    const ob = a.ghostT > 0 ? null : blockedAhead(c, a.rush ? 24 + Math.abs(c.speed) * 0.2 : 34 + Math.abs(c.speed) * 0.55, a.ignore);
     c.hb = false;
     if (ob) {
       c.thr = c.speed > 8 ? -1 : 0;
@@ -521,12 +554,12 @@
       const P = G.player;
       if (a.blockT > 1.6 && a.honkCd <= 0 && (ob === P.car || ob === P)) { a.honkCd = 3; if (Math.hypot(c.x - P.x, c.y - P.y) < 500) NC.Sound.play('honk', 0.6, c.x); }
       // רכב שעומד בלי נהג חוסם את הנתיב? קצת רוורס ועוקפים
-      const still = ob.d && !ob.ai && Math.hypot(ob.vx, ob.vy) < 14;
-      if (still && a.blockT > 2.2 && a.passT <= 0 && !a.cop) { a.passT = 4.4; a.ignore = ob; a.blockT = 0; }
+      const still = ob.d && (a.rush ? true : !ob.ai && Math.hypot(ob.vx, ob.vy) < 14);
+      if (still && a.blockT > (a.rush ? 0.35 : 2.2) && a.passT <= 0 && !a.cop) { a.passT = a.rush ? 3.4 : 4.4; a.ignore = ob; a.blockT = 0; } // מי שבורח לא מחכה בתור
       if (a.blockT > 6) { a.ghostT = 2.5; a.blockT = 0; } // מוצא אחרון נגד פקק נצחי
     } else {
       a.blockT = Math.max(0, a.blockT - dt); a.qd = 0;
-      c.thr = c.speed < limit ? 0.75 : c.speed > limit + 35 ? -0.5 : 0;
+      c.thr = c.speed < limit ? (a.rush ? 1 : 0.75) : c.speed > limit + 35 ? -0.5 : 0;
       if (stopD >= 0 && stopD < 3) c.thr = c.speed > 6 ? -1 : 0;
     }
     if (a.honkCd > 0) a.honkCd -= dt;
@@ -568,7 +601,7 @@
   const field = new Int16Array(N * N);
   const playerPos = () => (G.player.car ? G.player.car : G.player);
   const playerSpeed = () => (G.player.car ? Math.hypot(G.player.car.vx, G.player.car.vy) : Math.hypot(G.player.vx, G.player.vy));
-  const evadeTime = () => (7 + 3.5 * G.wanted) * (NC.diff().cops > 1 ? 1.15 : NC.diff().cops < 1 ? 0.85 : 1);
+  const evadeTime = () => (7 + 3.5 * G.wanted) * (NC.diff().cops > 1 ? 1.15 : NC.diff().cops < 1 ? 0.85 : 1) * (G.ups.scanner ? 0.75 : 1);
 
   function copDrive(c, dt) {
     const a = c.ai, pp = playerPos(), P = G.player;
@@ -685,7 +718,7 @@
   }
 
   function crime(n, force) {
-    if (n <= 0 || G.dead || G.attract) return;
+    if (n <= 0 || G.dead || G.attract || G.truce) return; // truce: בקרבות מול כנופיית הצפע המשטרה לא מתערבת
     if (!force && G.crimeCd > 0 && G.wanted > 0) return;
     const before = G.wanted;
     G.wanted = Math.min(5, G.wanted + n); G.hideT = 0; G.crimeCd = 2.5; G.seen = true; G.seeT = 0.6;
@@ -702,7 +735,7 @@
   }
   function clearWanted(evaded) {
     if (!G.wanted) return;
-    if (evaded) { G.stats.evaded++; NC.ui.toast('😎 You lost the cops', 'good'); NC.Sound.play('clear'); }
+    if (evaded) { G.stats.evaded++; G.stats.evadeMax = Math.max(G.stats.evadeMax || 0, G.wanted); NC.ui.toast('😎 You lost the cops', 'good'); NC.Sound.play('clear'); }
     G.wanted = 0; G.hideT = 0; G.bustT = 0; G.seen = false;
     for (const c of G.cars) {
       if (c.ai && c.ai.cop) { const a = c.ai; a.cop = false; a.search = false; a.tileKey = -1; a.dir = headingDir(c.ang); a.switched = true; a.plan = -1; a.cruise = rand(150, 200); c.boost = 1; }
@@ -758,7 +791,7 @@
     else if (G.contact || Math.hypot(pp.x - G.lkp.x, pp.y - G.lkp.y) > 600) { G.hideT += dt; if (G.hideT > 1.5) NC.Sound.play('hideTick'); }
     if (G.hideT > evadeTime()) { clearWanted(true); return; }
     G.copCd -= dt;
-    const want = Math.round([0, 1, 2, 3, 4, 5][G.wanted] * NC.diff().cops);
+    const want = Math.min(7, Math.round([0, 1, 2, 3, 4, 5][G.wanted] * NC.diff().cops));
     if (count < want && G.copCd <= 0) { spawnCop(); G.copCd = 2.2; }
     if (G.wanted >= 4) { G.blockCd -= dt; if (G.blockCd <= 0) G.blockCd = spawnRoadblock() ? (G.wanted >= 5 ? 11 : 16) : 2; }
     G.fieldT -= dt;
@@ -819,7 +852,7 @@
   function nearestEnterable() {
     const P = G.player; let best = null, bd = 1e9;
     for (const c of G.active) {
-      if (c.dead || c.burnT > 0 || c.block) continue;
+      if (c.dead || c.burnT > 0 || c.block || (c.ai && c.ai.foe && c.ai.foe.boss)) continue; // לרכב של בוס אי אפשר להיכנס
       const d = Math.hypot(c.x - P.x, c.y - P.y) - c.d.len / 2;
       if (d < 42 && d < bd && Math.hypot(c.vx, c.vy) < 110) { bd = d; best = c; }
     }
@@ -950,7 +983,9 @@
 
     for (const c of act) {
       if (c.dead) { stepCar(c, dt); continue; }
-      if (c.ai) { if (c.ai.racer) racerDrive(c, dt); else if (c.ai.cop && G.wanted > 0) copDrive(c, dt); else aiDrive(c, dt); }
+      if (c.shieldT > 0) c.shieldT -= dt;
+      if (c.graceT > 0) c.graceT -= dt;
+      if (c.ai) { if (c.ai.foe) NC.foes.drive(c, dt); else if (c.ai.racer) racerDrive(c, dt); else if (c.ai.cop && G.wanted > 0) copDrive(c, dt); else aiDrive(c, dt); }
       else if (c.driver !== 'player') { c.thr = 0; c.steer = 0; c.hb = true; }
       if (c.parked && !c.vx && !c.vy) continue;
       stepCar(c, dt);
@@ -1029,6 +1064,9 @@
     }
 
     updatePolice(dt);
+    NC.foes.update(dt);
+    if (G.flash > 0) G.flash = Math.max(0, G.flash - dt * 2.6);
+    if (G.kick > 0) G.kick = Math.max(0, G.kick - dt * 3.5);
 
     // חלקיקים, סימני צמיגים, טקסט צף
     Fx.update(dt);
@@ -1068,5 +1106,6 @@
   NC.world = {
     resetWorld, serialize, update, makeCar, makePed, newAI, enterExit, nearestEnterable, crime, setWanted, clearWanted, respawn, die, hurtPlayer, horn,
     addPart, addFloater, playerPos, playerSpeed, damageCar, spawnCop, fleePed, ejectDriver, headingDir, evadeTime, teleport, DIRS, LANE,
+    aiDrive, blockedAhead, knockPed, nearPlayer, explodeCar, newUps,
   };
 })();

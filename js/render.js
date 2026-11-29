@@ -12,12 +12,14 @@
 
   // ---------------- רמות איכות ----------------
   const QUAL = [
+    // "הכי נמוך": לטלפונים חלשים באמת – מציירים בפחות פיקסלים ממה שיש במסך
+    { name: 'Lowest', dpr: 0.75, light: 5, win: 3, clouds: false, refl: false, parts: 110, chunk: 0.5, rain: 0.3 },
     { name: 'Low', dpr: 1, light: 4, win: 4, clouds: false, refl: false, parts: 170, chunk: 0.75, rain: 0.45 },
     { name: 'Medium', dpr: 1.5, light: 3, win: 8, clouds: true, refl: true, parts: 340, chunk: 1, rain: 0.75 },
     { name: 'High', dpr: 2, light: 2, win: 12, clouds: true, refl: true, parts: 520, chunk: 1.5, rain: 1 },
   ];
-  let qLevel = 2, Q = QUAL[2];
-  function setQuality(l) { qLevel = clamp(l | 0, 0, 2); Q = QUAL[qLevel]; Fx.max = Q.parts; resize(); }
+  let qLevel = 3, Q = QUAL[3];
+  function setQuality(l) { qLevel = clamp(l | 0, 0, 3); Q = QUAL[qLevel]; Fx.max = Q.parts; resize(); }
 
   // ---------------- מטמון אריחי קרקע ----------------
   const CH = 4, CHW = CH * T;
@@ -107,7 +109,8 @@
     g.quadraticCurveTo(x + w, y + h, x + w - r, y + h); g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
   }
   function paintCar(g, type, color, dead) {
-    const d = CARS[type], L = d.len, Wd = d.wid, hw = Wd / 2;
+    const d = CARS[type], L = d.len, Wd = d.wid, hw = Wd / 2, model = type;
+    type = d.look || type; // רכבי הבוסים מצוירים על בסיס מרכב קיים, עם תוספות
     if (dead) color = '#2a2a2a';
     // גלגלים אחוריים (הקדמיים מצוירים בנפרד כדי שיסתובבו עם ההגה)
     g.fillStyle = '#111';
@@ -153,6 +156,13 @@
         g.fillStyle = '#fff'; g.fillRect(-L * 0.08, -4, 5, 8); g.strokeStyle = '#111'; g.lineWidth = 0.8; g.strokeRect(-L * 0.08, -4, 5, 8);
       }
     }
+    if (model === 'armored' && !dead) { // לוחות שריון, פסי אזהרה ומגן נגיחה
+      g.fillStyle = 'rgba(20,22,26,0.5)'; for (let k = 0; k < 4; k++) g.fillRect(-L / 2 + 9 + k * L * 0.16, -hw + 2, 2.5, Wd - 4);
+      g.fillStyle = '#c0392b'; g.beginPath(); g.arc(-L * 0.12, 0, 5.5, 0, TAU); g.fill();
+      g.fillStyle = '#ffd23f'; for (let k = 0; k < 5; k++) g.fillRect(L / 2 - 8, -hw + 3 + k * (Wd - 6) / 5, 5, (Wd - 6) / 10);
+      g.fillStyle = '#16181c'; g.fillRect(L / 2 - 2.5, -hw - 1.5, 4.5, Wd + 3);
+    }
+    if (model === 'viper' && !dead) { g.fillStyle = '#10240c'; g.fillRect(-L / 2 + 2, -3.4, L - 4, 2.4); g.fillRect(-L / 2 + 2, 1, L - 4, 2.4); g.fillRect(-L / 2 - 2, -hw - 1, 5, Wd + 2); }
     if (!dead) {
       g.fillStyle = '#fff7c2'; g.fillRect(L / 2 - 2.5, -hw + 2.5, 2.5, 5); g.fillRect(L / 2 - 2.5, hw - 7.5, 2.5, 5);
       g.fillStyle = '#b3201f'; g.fillRect(-L / 2, -hw + 2.5, 2, 5); g.fillRect(-L / 2, hw - 7.5, 2, 5);
@@ -620,13 +630,13 @@
 
   // ---------------- סימונים ----------------
   const MCOL = { start: '#ffe14d', check: '#19e3ff', next: '#19e3ff', spray: '#3dff9e', target: '#ff3fa4', job: '#ff9d3d', item: '#ffe14d', enemy: '#ff5252', heal: '#ff6b81' };
-  MCOL.rival = '#ff5252';
+  MCOL.rival = '#ff5252'; MCOL.shop = '#ff9d3d';
   const mcol = (kind) => MCOL[kind] || '#ff3fa4';
   const mc = (m) => m.col || mcol(m.kind);
   function drawMarkers(time, marks) {
     for (const m of marks) {
       if (m.kind === 'car' || m.kind === 'enemy' || m.kind === 'rival') continue;
-      const col = mc(m), r = m.kind === 'start' || m.kind === 'job' ? 44 : m.kind === 'spray' ? 50 : m.kind === 'item' ? 26 : m.r || 58;
+      const col = mc(m), r = m.kind === 'start' || m.kind === 'job' ? 44 : m.kind === 'shop' ? 38 : m.kind === 'spray' ? 50 : m.kind === 'item' ? 26 : m.r || 58;
       const a = m.kind === 'next' ? 0.3 : 1;
       ctx.fillStyle = hexA(col, 0.16 * a); ctx.beginPath(); ctx.arc(m.x, m.y, r, 0, TAU); ctx.fill();
       ctx.strokeStyle = hexA(col, 0.9 * a); ctx.lineWidth = 5; ctx.setLineDash([16, 10]); ctx.lineDashOffset = -time * 40;
@@ -641,6 +651,16 @@
       const s = M.special[k];
       ctx.strokeStyle = 'rgba(61,255,158,0.7)'; ctx.lineWidth = 4; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.arc(s.x, s.y, 48, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🎨', s.x, s.y);
+    }
+    // חפצים על הכביש: טבעת מסתובבת וסמל מרחף. ערכה שנזרקה במשימה מהבהבת לפני שהיא נעלמת
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const it of G.items) {
+      if (!it.type || Math.abs(it.x - cam.x) > 1200 || Math.abs(it.y - cam.y) > 1200) continue;
+      if (it.temp && it.life < 6 && Math.floor(time * 6) % 2) continue;
+      const I = NC.ITEM[it.type], bob = Math.sin(time * 3 + it.x) * 3, pop = clamp((G.time - it.born) * 3, 0.2, 1);
+      ctx.fillStyle = hexA(I.col, 0.22); ctx.beginPath(); ctx.arc(it.x, it.y, (21 + bob * 0.5) * pop, 0, TAU); ctx.fill();
+      ctx.strokeStyle = hexA(I.col, 0.95); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(it.x, it.y, 17 * pop, -time * 2.4, -time * 2.4 + 4.3); ctx.stroke();
+      ctx.font = `${Math.round(23 * pop)}px sans-serif`; ctx.fillText(I.icon, it.x, it.y - 1 + bob * 0.4);
     }
     // פלמינגו זהב
     for (let i = 0; i < NC.PKGS.length; i++) {
@@ -660,7 +680,8 @@
       if (m.kind === 'next' || m.kind === 'spray' || m.kind === 'rival') continue;
       const col = mc(m);
       if (m.kind === 'car' || m.kind === 'enemy') { // חץ מקפץ מעל רכב
-        const by = m.y - 46 - Math.abs(Math.sin(time * 4)) * 8;
+        if (m.minor) continue;
+        const by = m.y - (m.boss ? 58 : 46) - Math.abs(Math.sin(time * 4)) * 8;
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = m.kind === 'enemy' ? '#ff5252' : '#ffe14d'; ctx.strokeStyle = '#222'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(m.x, by + 16); ctx.lineTo(m.x - 12, by); ctx.lineTo(m.x + 12, by); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.globalCompositeOperation = 'lighter';
@@ -709,6 +730,8 @@
     for (const m of marks) if (m.kind !== 'car' && m.kind !== 'enemy' && m.kind !== 'rival') spot(glow(mc(m), true), m.x, m.y, 150, 0.55);
     for (const kx of ['spray', 'spray2']) spot(glow('#3dff9e', true), M.special[kx].x, M.special[kx].y, 130, 0.5);
     for (let i = 0; i < NC.PKGS.length; i++) { if (G.pkgs.includes(i)) continue; const p = NC.PKGS[i]; if (Math.abs(p.x - cam.x) < 1100 && Math.abs(p.y - cam.y) < 900) spot(glow('#ffe14d', true), p.x, p.y, 90, 0.6); }
+    for (const it of G.items) if (it.type && Math.abs(it.x - cam.x) < 1100 && Math.abs(it.y - cam.y) < 900) spot(glow(NC.ITEM[it.type].col, true), it.x, it.y, 80, 0.55);
+    for (const h of G.hazards) if (h.kind === 'mine' && h.arm <= 0 && Math.floor(time * 6) % 2) spot(glow('#ff3030', true), h.x, h.y, 60, 0.7);
     for (const sg of view.signals) spot(glow(sg.col, true), sg.x, sg.y, 46, 0.5 * lights);
     let gl = 0; for (const p of G.parts) { if (p.glow && p.kind === 0 && gl++ < 26) spot(glow('#ffb060', true), p.x, p.y, 34 + p.r * 4, 0.5 * (p.life / p.max)); }
     const H = G.heli;
@@ -850,6 +873,52 @@
     if (Math.floor(time * 3) % 2) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(glow('#ff3030', true), x - 12, y - 12, 24, 24); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   }
 
+  // כתמי שמן ומוקשים על הכביש
+  function drawHazards(time, hw, hh) {
+    for (const h of G.hazards) {
+      if (Math.abs(h.x - cam.x) > hw + 60 || Math.abs(h.y - cam.y) > hh + 60) continue;
+      const a = Math.min(1, h.life / 2.5) * Math.min(1, (h.max - h.life) * 5 + 0.3);
+      if (h.kind === 'oil') {
+        const rot = (h.x * 0.013) % 3;
+        ctx.fillStyle = `rgba(10,8,16,${(0.8 * a).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r, h.r * 0.7, rot, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(h.x + h.r * 0.5, h.y + h.r * 0.3, h.r * 0.45, h.r * 0.3, rot + 1, 0, TAU); ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = `rgba(160,110,255,${(0.4 * a).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(h.x - 3, h.y - 2, h.r * 0.62, h.r * 0.4, rot, 3.4, 5.6); ctx.stroke();
+        ctx.strokeStyle = `rgba(70,225,255,${(0.32 * a).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(h.x + 2, h.y + 1, h.r * 0.4, h.r * 0.24, rot, 3.6, 5.4); ctx.stroke();
+      } else {
+        const on = h.arm <= 0 && Math.floor(time * 6) % 2;
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.arc(h.x + 2, h.y + 3, 12, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#1b1d22'; ctx.beginPath(); ctx.arc(h.x, h.y, 11, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 2; ctx.beginPath(); for (let q = 0; q < 6; q++) { const an = q * TAU / 6 + 0.3; ctx.moveTo(h.x + Math.cos(an) * 8, h.y + Math.sin(an) * 8); ctx.lineTo(h.x + Math.cos(an) * 14, h.y + Math.sin(an) * 14); } ctx.stroke();
+        ctx.fillStyle = on ? '#ff3030' : '#5a1010'; ctx.beginPath(); ctx.arc(h.x, h.y, 4.5, 0, TAU); ctx.fill();
+      }
+    }
+  }
+  // אפקטים של אויבים ושל המגן: נתיב ההסתערות של הבוס, כוכבים מעל בוס המום, הילה של מגן
+  function drawFoeFx(time) {
+    ctx.setTransform(cam.k, 0, 0, cam.k, cam.ox, cam.oy);
+    for (const c of view.cars) {
+      if (c.dead) continue;
+      if (c.shieldT > 0 && (c.shieldT > 2 || Math.floor(time * 8) % 2)) {
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; ctx.drawImage(glow('#9d5cff', true), c.x - 60, c.y - 60, 120, 120); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = `rgba(200,170,255,${(0.65 + 0.25 * Math.sin(time * 9)).toFixed(3)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(c.x, c.y, c.d.len * 0.74, c.d.wid * 1.05, c.ang, 0, TAU); ctx.stroke();
+      }
+      const f = c.ai && c.ai.foe; if (!f) continue;
+      if (f.tele > 0) { // הנתיב שבו הבוס עומד להסתער – מתארך ומהבהב עד הזינוק
+        const L = 640 * (0.35 + 0.65 * f.tele), w = c.d.wid * 0.62, fl = 0.55 + 0.45 * Math.sin(time * (14 + 22 * f.tele));
+        ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.ang);
+        ctx.fillStyle = `rgba(255,48,40,${(0.1 + 0.26 * f.tele * fl).toFixed(3)})`; ctx.fillRect(c.d.len / 2, -w, L, w * 2);
+        ctx.fillStyle = `rgba(255,225,77,${(0.35 + 0.5 * f.tele * fl).toFixed(3)})`;
+        for (let q = 0; q < 4; q++) { const x = c.d.len / 2 + 50 + ((q * 150 + time * 320) % 600) * (L / 640); if (x > c.d.len / 2 + L - 24) continue; ctx.beginPath(); ctx.moveTo(x + 20, 0); ctx.lineTo(x, -w * 0.7); ctx.lineTo(x + 8, 0); ctx.lineTo(x, w * 0.7); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+      }
+      if (f.st === 'charge' || f.st === 'strike') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; ctx.drawImage(glow('#ff3030', true), c.x - 85, c.y - 85, 170, 170); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+      if (f.st === 'stun') {
+        ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffe14d';
+        for (let q = 0; q < 3; q++) { const an = time * 5 + q * 2.094; ctx.fillText('★', c.x + Math.cos(an) * 30, c.y - 34 + Math.sin(an) * 10); }
+      }
+    }
+  }
+
   // ---------------- ציור ראשי ----------------
   const view = { lamps: [], cars: [], neon: [], signals: [] };
   function draw(dt) {
@@ -861,11 +930,13 @@
     const tx = pp.x + clamp(vx * 0.4, -190, 190), ty = pp.y + clamp(vy * 0.4, -190, 190);
     const kf = Math.min(1, dt * 4.5);
     if (Math.abs(tx - cam.x) > 1500 || Math.abs(ty - cam.y) > 1500) { cam.x = tx; cam.y = ty; } else { cam.x += (tx - cam.x) * kf; cam.y += (ty - cam.y) * kf; }
-    const tz = P.car ? lerp(1.02, 0.74, clamp(sp / 480, 0, 1)) : 1.3;
+    const tz = P.car ? lerp(1.02, 0.74, clamp(sp / 480, 0, 1)) - (G.nitroOn ? 0.05 : 0) : 1.3;
     cam.zoom += (tz - cam.zoom) * Math.min(1, dt * 2);
-    const k = cam.k = base * cam.zoom * dpr;
-    const shk = NC.settings.shake ? G.shake : 0;
-    const shx = shk ? (Math.random() - 0.5) * shk * dpr : 0, shy = shk ? (Math.random() - 0.5) * shk * dpr : 0;
+    const fxOn = NC.settings.shake;
+    const k = cam.k = base * cam.zoom * (1 - (fxOn ? 0.04 * G.kick : 0)) * dpr;
+    // רעידה: תנודה חלקה (ולא קפיצה אקראית בכל פריים) שדועכת עם G.shake. השעון אמיתי, כדי שתמשיך גם ב"עצירת פגיעה"
+    const shk = fxOn ? G.shake : 0, st = performance.now() / 1000;
+    const shx = shk ? (Math.sin(st * 67) + Math.sin(st * 103.7 + 1.7)) * 0.36 * shk * dpr : 0, shy = shk ? (Math.sin(st * 79.3 + 0.9) + Math.sin(st * 121.1 + 4)) * 0.36 * shk * dpr : 0;
     const ox = cam.ox = canvas.width / 2 - cam.x * k + shx, oy = cam.oy = canvas.height / 2 - cam.y * k + shy;
     ctx.setTransform(k, 0, 0, k, ox, oy);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -881,12 +952,13 @@
     // סימני צמיגים ופיח
     ctx.lineCap = 'round';
     for (const s of G.skids) {
+      if (Math.abs(s.x1 - cam.x) > hw + 80 || Math.abs(s.y1 - cam.y) > hh + 80) continue;
       if (s.scorch) { const g = ctx.createRadialGradient(s.x1, s.y1, 5, s.x1, s.y1, s.r); g.addColorStop(0, `rgba(15,12,10,${Math.min(0.6, s.life / 20)})`); g.addColorStop(1, 'rgba(15,12,10,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x1, s.y1, s.r, 0, TAU); ctx.fill(); continue; }
-      if (Math.abs(s.x1 - cam.x) > hw + 40 || Math.abs(s.y1 - cam.y) > hh + 40) continue;
       ctx.strokeStyle = `rgba(15,15,15,${Math.min(0.4, s.life / 10)})`; ctx.lineWidth = 3.4;
       ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
     }
 
+    drawHazards(time, hw, hh);
     drawMarkers(time, marks);
 
     // פנסי רחוב ורמזורים (העמודים)
@@ -952,6 +1024,7 @@
       ctx.globalCompositeOperation = 'source-over'; ctx.setTransform(k, 0, 0, k, ox, oy);
     }
     drawEmissive(view, lights, time);
+    drawFoeFx(time);
 
     for (const o of objs) { if (o.type) drawTree(o, time, pp, dt); else drawBuilding(o, lights, pp, time); }
     drawBeacons(time, marks);
@@ -991,13 +1064,23 @@
         ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(Math.round(d / 10) + ' m', px + 1, py + 25); ctx.fillStyle = '#fff'; ctx.fillText(Math.round(d / 10) + ' m', px, py + 24);
       }
     }
+    // קווי מהירות בשולי המסך – בניטרו או קרוב למהירות המרבית
+    if (P.car && fxOn && qLevel > 1 && (G.nitroOn || sp > P.car.d.max * 0.93)) {
+      const n = G.nitroOn ? 16 : 8, R0 = Math.hypot(cw, ch) * 0.5;
+      ctx.strokeStyle = G.nitroOn ? 'rgba(170,235,255,0.3)' : 'rgba(255,255,255,0.14)'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let q = 0; q < n; q++) { const a = hash(q + frame * 3, 7) * TAU, r0 = R0 * (0.62 + hash(q, frame) * 0.25), r1 = r0 + R0 * (0.12 + hash(q + 5, frame) * 0.2); ctx.moveTo(cw / 2 + Math.cos(a) * r0, ch / 2 + Math.sin(a) * r0); ctx.lineTo(cw / 2 + Math.cos(a) * r1, ch / 2 + Math.sin(a) * r1); }
+      ctx.stroke();
+    }
+    // הבזק של פיצוץ גדול
+    if (fxOn && G.flash > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,236,200,${(Math.min(1, G.flash) * 0.42).toFixed(3)})`; ctx.fillRect(0, 0, cw, ch); ctx.globalCompositeOperation = 'source-over'; }
     // הבזק פגיעה
     if (G.hurtFlash > 0) {
       const g = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.3, cw / 2, ch / 2, Math.max(cw, ch) * 0.7);
       g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,20,20,${Math.min(0.55, G.hurtFlash * 1.4)})`);
       ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
     }
-    drawRadar(time, marks);
+    // המכ"ם קטן ומשתנה לאט: באיכות נמוכה מציירים אותו רק בחלק מהפריימים
+    if (qLevel > 1 || frame % (qLevel ? 2 : 3) === 0) drawRadar(time, marks);
   }
 
   function drawRadar(time, marks) {
@@ -1020,6 +1103,8 @@
     // אזור החיפוש של המשטרה כשאיבדו אותך
     if (G.wanted > 0 && G.lkp && G.hideT > 1) { const p = put(G.lkp.x, G.lkp.y, false); if (p) { g.strokeStyle = 'rgba(255,225,77,0.8)'; g.fillStyle = 'rgba(255,225,77,0.14)'; g.lineWidth = 1.5 * u; g.beginPath(); g.arc(p[0], p[1], 420 * sc, 0, TAU); g.fill(); g.stroke(); } }
     for (const k of ['spray', 'spray2']) { const p = put(M.special[k].x, M.special[k].y, false); if (p) { g.fillStyle = '#3dff9e'; g.fillRect(p[0] - 3 * u, p[1] - 3 * u, 6 * u, 6 * u); } }
+    // חפצים על הכביש – נקודות קטנות בצבע החפץ
+    for (const it of G.items) { if (!it.type) continue; const p = put(it.x, it.y, false); if (p) { g.fillStyle = NC.ITEM[it.type].col; g.beginPath(); g.arc(p[0], p[1], 2.3 * u, 0, TAU); g.fill(); } }
     // קו ניווט אל היעד, לאורך הכבישים
     const gp = NC.mission.gps();
     if (gp) {
@@ -1029,11 +1114,12 @@
       g.strokeStyle = gp.col || mcol(gp.kind); g.lineWidth = 2.8 * u; g.stroke();
     }
     for (const m of marks) {
-      const p = put(m.x, m.y, m.kind !== 'next' && m.kind !== 'job' && m.kind !== 'heal'); if (!p) continue;
+      const p = put(m.x, m.y, m.kind !== 'next' && m.kind !== 'job' && m.kind !== 'heal' && m.kind !== 'shop' && !m.minor); if (!p) continue;
       g.fillStyle = mc(m); g.strokeStyle = '#000'; g.lineWidth = 1.5 * u;
-      g.beginPath(); g.arc(p[0], p[1], (m.kind === 'next' || m.kind === 'item' || m.kind === 'rival' ? 3.2 : 5.5) * u, 0, TAU); g.fill(); g.stroke();
+      g.beginPath(); g.arc(p[0], p[1], (m.boss ? 7.5 : m.kind === 'next' || m.kind === 'item' || m.kind === 'rival' || m.minor ? 3.2 : 5.5) * u, 0, TAU); g.fill(); g.stroke();
       if (m.label) { g.fillStyle = '#000'; g.font = `bold ${8 * u}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m.label, p[0], p[1] + 0.5 * u); }
     }
+    if (!G.wanted && G.ups.scanner) { for (const cc of G.cars) { if (cc.type !== 'police' || !cc.ai || cc.dead) continue; const p = put(cc.x, cc.y, false); if (p) { g.fillStyle = '#4d8dff'; g.beginPath(); g.arc(p[0], p[1], 3 * u, 0, TAU); g.fill(); } } } // סורק המשטרה: ניידות סיור נראות תמיד
     if (G.wanted > 0) {
       for (const cc of G.cars) { if (!((cc.ai && cc.ai.cop) || cc.block) || cc.dead) continue; const p = put(cc.x, cc.y, false); if (p) { g.fillStyle = Math.floor(time * 5) % 2 ? '#ff3b3b' : '#4d8dff'; g.beginPath(); g.arc(p[0], p[1], 3.5 * u, 0, TAU); g.fill(); } }
       for (const q of G.peds) { if (!q.cop) continue; const p = put(q.x, q.y, false); if (p) { g.fillStyle = '#4d8dff'; g.beginPath(); g.arc(p[0], p[1], 2.2 * u, 0, TAU); g.fill(); } }

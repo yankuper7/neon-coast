@@ -199,9 +199,62 @@
         { t: 'goto', p: S.tower, car: 'tag', stop: true, r: 70, add: 'auto', fragile: 0.12, text: 'The police are on you! Reach the tall tower' },
       ],
     },
+    // ---------- מערכה שנייה: כנופיית הצפע (אויבים חדשים ושני בוסים) ----------
+    {
+      id: 'repo', title: 'Repo Night', by: 'mickey', start: S.garage, reward: 1400, requires: ['tail'],
+      brief: 'Three clients "forgot" to pay for their cars, and tonight I am taking them back. The trouble is they run the moment they see you coming. Chase each one down and ram it until the driver gives up and bails out – they pick the turn that takes them furthest from you, so cut them off instead of following. A good hit makes them spin. I had a word with the police – they will look the other way tonight.',
+      steps: [
+        { t: 'car', text: 'Get into a fast, sturdy car' },
+        { t: 'smash', bail: true, time: 300, targets: [{ type: 'sedan', foe: 'runner', color: '#ffb347', near: X(7, 10), hp: 85 }, { type: 'compact', foe: 'runner', color: '#7fe3d4', near: X(10, 9), hp: 75 }, { type: 'muscle', foe: 'runner', color: '#c8a8ff', near: X(6, 12), hp: 95, top: 0.8 }], text: 'Chase down the three runners and ram them until the drivers bail' },
+      ],
+    },
+    {
+      id: 'slick', title: 'Oil and Water', by: 'lola', start: S.club, reward: 1600, requires: ['heat'],
+      brief: 'Somebody is driving a black tanker up and down my Strip and pouring oil on the road. Three of my guests are in the pool – with their cars. Find the tanker and wreck it. Do not sit right behind it: it dumps oil on whoever follows. Come at it from the side, or get ahead and hit it head-on. The police want it gone too, so they will leave you alone.',
+      steps: [
+        { t: 'spawn', type: 'muscle', at: { x: S.club.x - 70, y: S.club.y + 10 }, ang: 0, color: '#ff3fa4', as: 'spare' },
+        { t: 'car', text: 'Get into a car – Lola\'s pink muscle car is right here' },
+        { t: 'smash', time: 240, targets: [{ type: 'van', foe: 'slicker', color: '#23262b', near: X(13, 8), hp: 200, top: 0.94, boss: 'The Tanker' }], text: 'Wreck the oil tanker – stay out of its trail' },
+      ],
+    },
+    {
+      id: 'siege', title: 'Stand Your Ground', by: 'rosa', start: S.taxi, reward: 2200, requires: ['cargo'],
+      brief: 'Sweetheart, we have trouble. That cargo you delivered belonged to a man they call Viper, and his crew is on its way to smash up my stand. They do not want the taxis – they want you. Three waves, and every one of them drives straight at you. Keep moving, let them miss, and hit them from the side. I left my toughest pickup outside. And do not worry about the police – nobody in uniform comes near Viper\'s crew.',
+      steps: [
+        { t: 'spawn', type: 'pickup', at: { x: S.taxi.x - 70, y: S.taxi.y + 10 }, ang: 0, color: '#ffd23f', as: 'spare' },
+        { t: 'car', text: 'Get into a tough car – Rosa\'s yellow pickup is right here' },
+        { t: 'waves', supply: 28, waves: [[{ type: 'sedan', hp: 70 }, { type: 'compact', hp: 60 }, { type: 'compact', hp: 60 }], [{ type: 'sedan', hp: 75 }, { type: 'muscle', hp: 90 }, { type: 'compact', hp: 60 }, { type: 'sedan', hp: 75 }], [{ type: 'pickup', hp: 135 }, { type: 'muscle', hp: 95 }, { type: 'sedan', hp: 75 }, { type: 'compact', hp: 60 }, { type: 'pickup', hp: 120 }]], text: 'Wreck every car in Viper\'s crew – three waves' },
+      ],
+    },
+    {
+      id: 'bull', title: 'The Iron Bull', by: 'ziv', start: S.docks, reward: 3500, requires: ['cargo'],
+      brief: 'Viper sent his heavy to shut down my port: an armored truck they call the Iron Bull. You cannot out-muscle it – ramming it head-on just scratches the paint. But it is dumb. It stops, revs, and charges in a straight line. Get out of the way and let it bury its nose in a wall or a container. While it sits there dazed, hit it with everything you have. No police tonight – the port is ours.',
+      steps: [
+        { t: 'spawn', type: 'muscle', at: { x: S.docks.x - 60, y: S.docks.y + 10 }, ang: Math.PI, color: '#5fe9ff', as: 'spare' },
+        { t: 'car', text: 'Get into a car – Ziv\'s blue muscle car is right here' },
+        { t: 'smash', supply: 24, targets: [{ type: 'armored', foe: 'bull', color: '#59636e', near: { x: S.docks.x - 480, y: S.docks.y - 460 }, boss: 'The Iron Bull' }], text: 'Make the Iron Bull crash into walls – then ram it while it is dazed' },
+      ],
+    },
+    {
+      id: 'viper', title: 'Snake Eyes', by: 'lola', start: S.club, reward: 5000, requires: ['repo', 'slick', 'siege', 'bull'],
+      brief: 'Viper is in town, in that green monster of his, and he is done sending other people. He runs, he drops oil and mines, and when he thinks you are close enough he turns around and comes straight at you. That is your chance: meet him head-on. Finish this and the whole coast is yours. The police are staying home tonight. Take my fastest car.',
+      steps: [
+        { t: 'spawn', type: 'sports', at: { x: S.club.x - 70, y: S.club.y + 10 }, ang: 0, color: '#ff3fa4', as: 'spare' },
+        { t: 'car', text: 'Get into a fast car – Lola\'s pink sports car is right here' },
+        { t: 'smash', supply: 30, targets: [{ type: 'viper', foe: 'viper', color: '#7dff3d', near: X(12, 7), hp: 340, boss: 'Viper' }], text: 'Chase Viper down and wreck his car – hit him when he turns to fight' },
+      ],
+    },
   ];
   const byId = {};
   for (const m of MISSIONS) { byId[m.id] = m; Object.assign(m, { who: WHO[m.by].name, icon: WHO[m.by].icon, col: WHO[m.by].col }); }
+  // כוכבים: זמני היעד (בשניות, מרגע קבלת המשימה) לשלושה ולשני כוכבים. כוילו מול נהג-הבדיקה האוטומטי
+  const PAR = { welcome: [25, 45], shift: [118, 150], delivery: [48, 70], souvenirs: [60, 90], tail: [80, 115], race: [55, 70], derby: [105, 160], heat: [35, 60], grandprix: [60, 75], cargo: [42, 56], repo: [85, 130], slick: [75, 120], siege: [100, 160], bull: [120, 180], viper: [130, 200] };
+  for (const m of MISSIONS) m.par = PAR[m.id] || [120, 180];
+  const starsFor = (m, secs) => (secs <= m.par[0] ? 3 : secs <= m.par[1] ? 2 : 1);
+  const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+  // מוסך השדרוגים של מיקי: נפתח אחרי המשימה הראשונה שלו
+  const SHOP = NC.SHOP = { x: S.garage.x + 108, y: S.garage.y + 4 };
+  const shopOpen = () => G.done.includes('delivery');
 
   // --- מרוצי זמן (עבודת צד חוזרת) ---
   function trial(id, title, startAt, wps, text) {
@@ -221,6 +274,7 @@
   // ---------------- מנוע המשימות ----------------
   const immediate = { spawn: 1, ped: 1, wanted: 1 };
   let declined = null, sprayCd = 0, healCd = 0, startCd = 1.2; // startCd: הפסקה קצרה לפני התדריך הבא
+  let shopAway = true, supplyT = 0; // shopAway: צריך לצאת מעיגול המוסך לפני שהוא נפתח שוב
   let retry = null; // { def, t } – חלון קצר אחרי כישלון שבו אפשר להתחיל מחדש בלחיצה
   const isDone = (id) => G.done.includes(id);
   const available = (m) => !isDone(m.id) && m.requires.every(isDone);
@@ -234,8 +288,8 @@
     if (typeof def === 'number') def = MISSIONS[def]; else if (typeof def === 'string') def = byId[def];
     if (!def) return;
     const steps = def.job === 'trial' ? trialSteps(def) : def.steps;
-    G.mission = { def, id: def.id, steps, step: -1, timer: null, watch: null, tag: null, target: null, ped: null, stopT: 0, t0: G.time, cars: [], items: null, hud: '', spook: 0, farT: 0, count: 0, total: 0, mult: timeMult(def), gate: 0, finished: 0, go: 0, fares: 0, earned: 0, outT: 0, saved: 0, warn: 0 };
-    retry = null;
+    G.mission = { def, id: def.id, steps, step: -1, timer: null, watch: null, tag: null, target: null, ped: null, stopT: 0, t0: G.time, cars: [], items: null, hud: '', spook: 0, farT: 0, count: 0, total: 0, mult: timeMult(def), gate: 0, finished: 0, go: 0, fares: 0, earned: 0, outT: 0, saved: 0, warn: 0, extra: [], boss: null, wave: 0, waveT: 0, hadWanted: false };
+    retry = null; supplyT = 0;
     advance();
   }
   function cur() { return G.mission ? G.mission.steps[G.mission.step] : null; }
@@ -269,7 +323,7 @@
       ms.ped = W.makePed(s.at.x, s.at.y, { tag: true, shirt: '#ff3fa4' }); ms.ped.st = 'wait';
       advance(); return;
     }
-    if (s.t === 'wanted') { W.setWanted(s.n >= 3 && (G.fails[ms.id] || 0) >= 2 ? s.n - 1 : s.n); advance(); return; } // אחרי שני כישלונות המשטרה קצת פחות נחושה
+    if (s.t === 'wanted') { ms.hadWanted = true; W.setWanted(s.n >= 3 && (G.fails[ms.id] || 0) >= 2 ? s.n - 1 : s.n); advance(); return; } // אחרי שני כישלונות המשטרה קצת פחות נחושה
     if (s.t === 'collect') { ms.items = s.pts.map((p) => ({ x: p.x, y: p.y, got: false })); ms.total = s.pts.length; ms.count = 0; }
     else if (s.t === 'tail') {
       const c = ms.target, to = s.to;
@@ -281,10 +335,15 @@
         const sp = straightNear(t.near.x + rand(-200, 200), t.near.y + rand(-200, 200)), l = laneSpot(sp, pp);
         G.cars = G.cars.filter((c) => Math.hypot(c.x - l.x, c.y - l.y) > 95 || c === G.player.car || c.tag);
         const c = W.makeCar(t.type, l.x, l.y, l.ang, { tag: 'enemy', color: t.color, driver: 'ai' });
-        c.ai = W.newAI(l.dir, false); c.ai.cruise = 190; c.hp = Math.min(c.hp, 70);
+        if (t.foe) { NC.foes.make(c, t.foe, { dir: l.dir, hp: t.hp, top: t.top, name: t.boss }); if (t.boss) ms.boss = c; }
+        else { c.ai = W.newAI(l.dir, false); c.ai.cruise = 190; c.hp = Math.min(c.hp, 70); }
         return c;
       });
-      ms.total = ms.cars.length; ms.count = 0;
+      ms.total = ms.cars.length; ms.count = 0; supplyT = s.supply || 0;
+      if (s.targets.some((q) => q.foe)) W.clearWanted(false); // בקרב מול הכנופיה המשטרה לא מתערבת
+    } else if (s.t === 'waves') {
+      W.clearWanted(false);
+      ms.cars = []; ms.wave = 0; ms.waveT = 2.5; ms.count = 0; ms.total = s.waves.reduce((n, w) => n + w.length, 0); supplyT = s.supply || 0;
     } else if (s.t === 'grid') {
       // שורת זינוק: היריבים מחכים לפני השער הראשון, והמקום של השחקן בראש – הספירה מתחילה רק כשהוא מגיע
       const rv = steps[ms.step + 1], p0 = s.route[0], p1 = s.route[1], a = Math.atan2(p1.y - p0.y, p1.x - p0.x), ux = Math.cos(a), uy = Math.sin(a);
@@ -322,7 +381,8 @@
     if (ms.spare) ms.spare.tag = null;
     if (ms.target) { ms.target.tag = null; if (ms.target.ai) ms.target.ai.route = null; }
     if (ms.ped) { ms.ped.tag = null; if (ms.ped.st === 'wait') ms.ped.st = 'return'; }
-    for (const c of ms.cars) { c.tag = null; if (c.ai) { if (c.ai.racer) { c.ai.racer = null; c.ai.tileKey = -1; c.ai.dir = W.headingDir(c.ang); c.ai.switched = true; } c.ai.route = null; c.ai.cruise = rand(150, 200); } c.boost = 1; }
+    for (const c of ms.extra || []) { c.tag = null; NC.foes.calm(c); }
+    for (const c of ms.cars) { c.tag = null; if (c.ai && c.ai.foe) NC.foes.calm(c); if (c.ai) { if (c.ai.racer) { c.ai.racer = null; c.ai.tileKey = -1; c.ai.dir = W.headingDir(c.ang); c.ai.switched = true; } c.ai.route = null; c.ai.cruise = rand(150, 200); } c.boost = 1; }
   }
   function pass() {
     const ms = G.mission, m = ms.def, pp = W.playerPos(), secs = G.time - ms.t0;
@@ -330,17 +390,29 @@
     G.mission = null; startCd = 5;
     NC.ui.objective('');
     if (m.job === 'trial') { finishTrial(m, ms.watch); return; }
-    const reward = Math.round(m.reward * NC.diff().pay / 10) * 10;
+    const first = !isDone(m.id), finale = first && storyDone() === MISSIONS.length - 1;
+    // משימה ששוחקה שוב משלמת רבע – משחקים אותה בשביל הכוכבים והשיא
+    const reward = Math.round(m.reward * NC.diff().pay * (first ? 1 : 0.25) / 10) * 10;
     // בונוס מהירות: כמה דולרים על כל שנייה שנשארה על השעון, עד שליש מהפרס
     const saved = ms.saved + (ms.timer > 0 ? ms.timer : 0), bonus = Math.min(Math.round(saved * 4 / 10) * 10, Math.round(reward * 0.34 / 10) * 10);
-    const first = !isDone(m.id), finale = first && storyDone() === MISSIONS.length - 1;
-    G.money += reward + bonus; G.stats.earned += reward + bonus;
+    // כוכבים ושיא אישי
+    const stars = starsFor(m, secs), had = G.stars[m.id] || 0, oldT = G.bestT[m.id], record = oldT == null || secs < oldT;
+    const starPay = stars > had && !first ? (stars - had) * 200 : 0; // כוכב חדש בשחזור שווה מזומן
+    if (stars > had) G.stars[m.id] = stars;
+    if (record) G.bestT[m.id] = +secs.toFixed(1);
+    G.money += reward + bonus + starPay; G.stats.earned += reward + bonus + starPay;
     if (first) G.done.push(m.id);
     delete G.fails[m.id];
+    if (ms.hadWanted) W.clearWanted(false); // המשימה נגמרה – המשטרה שהיא הביאה מוותרת
     NC.Sound.play('pass'); if (bonus) NC.Sound.play('bonus'); Fx.confetti(pp.x, pp.y, 60); NC.ui.buzz(80);
-    const lines = [`Time ${NC.fmtTime(secs)}`, `Story ${storyDone()}/${MISSIONS.length}`];
+    const lines = [`${starStr(stars)}  ${NC.fmtTime(secs)}`, first ? `Story ${storyDone()}/${MISSIONS.length}` : (record && oldT != null ? '★ New personal best' : `Best ${NC.fmtTime(G.bestT[m.id])}`)];
     if (bonus) lines.splice(1, 0, `⏱ Speed bonus +$${bonus}`);
-    NC.ui.banner('Mission passed!', `${m.title} · +$${reward.toLocaleString('en-US')}`, 'pass', lines);
+    if (starPay) lines.push(`New stars +$${starPay}`);
+    if (stars < 3) lines.push(`★★★ under ${NC.fmtTime(m.par[0]).replace('.0', '')}`);
+    NC.ui.banner('Mission passed!', `${m.title} · +$${(reward + 0).toLocaleString('en-US')}`, 'pass', lines);
+    setTimeout(() => NC.Sound.play('stars' + stars), 700);
+    if (first && m.id === 'delivery') setTimeout(() => NC.ui.isPlaying() && NC.ui.toast('🔧 Mickey\'s garage now sells upgrades – look for the orange 🔧 circle next to it', 'good'), 8500);
+    if (NC.meta) NC.meta.onMission(m.id, stars, secs, ms);
     if (finale) NC.ui.ending(4.2); // המשימה האחרונה: מסך הסיום
     else if (storyDone() >= MISSIONS.length) { /* שחזור משימה אחרי סוף הסיפור */ }
     else { const fresh = MISSIONS.filter((x) => available(x) && x.requires.includes(m.id)); if (fresh.length) setTimeout(() => NC.ui.isPlaying() && (NC.Sound.play('newjob'), NC.ui.toast(`📍 New job from ${fresh.map((x) => x.who).filter((v, q, a) => a.indexOf(v) === q).join(' and ')}`)), 4500); }
@@ -430,7 +502,7 @@
     if (P.car && sp < (G.wanted ? 130 : 60) && sprayCd <= 0) { // עם משטרה על הזנב מספיק להאט בכניסה
       for (const k of ['spray', 'spray2']) {
         if (Math.hypot(S[k].x - pp.x, S[k].y - pp.y) > (G.wanted ? 64 : 55)) continue;
-        const c = P.car, price = 100 + 60 * G.wanted;
+        const c = P.car, price = Math.round((100 + 60 * G.wanted) * (G.ups.scanner ? 0.5 : 1));
         if (!G.wanted && c.hp >= c.d.hp) continue;
         sprayCd = 4;
         const st = cur();
@@ -458,13 +530,20 @@
   function update(dt) {
     const P = G.player, pp = W.playerPos(), sp = W.playerSpeed();
     services(dt, P, pp, sp);
-    const ms = G.mission;
+    const ms = G.mission, st0 = ms ? ms.steps[ms.step] : null;
+    G.truce = !!(st0 && (st0.t === 'waves' || (st0.t === 'smash' && st0.targets.some((q) => q.foe))));
     if (startCd > 0) startCd -= dt;
     if (retry && !G.dead) { retry.t -= dt; if (retry.t <= 0) retry = null; }
     if (!ms) {
       if (G.dead) return;
       // נקודות פתיחה של משימות ושל מרוצי זמן
       if (declined) { const m = byId[declined]; if (!m || Math.hypot(m.start.x - pp.x, m.start.y - pp.y) > 90) declined = null; }
+      // מוסך השדרוגים
+      if (shopOpen()) {
+        const sd = Math.hypot(SHOP.x - pp.x, SHOP.y - pp.y);
+        if (sd > 80) shopAway = true;
+        else if (sd < 40 && shopAway && sp < 70 && startCd <= 0) { shopAway = false; if (G.wanted) { NC.ui.toast('Lose the police first – Mickey does not want them in his garage', 'warn'); NC.Sound.play('deny'); } else { NC.ui.shop(); return; } }
+      }
       for (const m of ALL) {
         if (!(m.job ? m.requires.every(isDone) : available(m))) continue;
         const d = Math.hypot(m.start.x - pp.x, m.start.y - pp.y);
@@ -540,13 +619,38 @@
     } else if (s.t === 'smash') {
       let alive = 0;
       for (const c of ms.cars) {
-        if (c.dead || c.gone || c.burnT > 0) continue;
+        if (c.dead || c.gone || c.burnT > 0 || c.out) continue;
+        // בורח שספג מספיק: הנהג נוטש את הרכב
+        // השחקן חטף את רכב האויב (הוא עמד במקום): הנהג בחוץ, וזה נחשב
+        if (c.maxHp && !c.ai) { c.out = true; NC.ui.toast('🚗 Carjacked! That one is out of the fight', 'good'); continue; }
+        if (s.bail && c.ai && c.hp < (c.maxHp || c.d.hp) * 0.4) { c.out = true; W.addFloater(c.x, c.y - 34, 'BAILED!', '#7CFC9A'); Fx.sparkle(c.x, c.y, '#7cfc9a', 14); W.ejectDriver(c, true); c.hb = true; continue; }
         alive++;
       }
       const got = ms.total - alive;
-      if (got > ms.count) { ms.count = got; NC.Sound.play('wreck'); if (alive) NC.ui.toast(`💥 ${got}/${ms.total} wrecked`, 'good'); }
-      ms.hud = `💥 ${ms.count}/${ms.total}`;
-      if (!alive) advance();
+      if (got > ms.count) { ms.count = got; NC.Sound.play('wreck'); if (alive) NC.ui.toast(s.bail ? `🏃 ${got}/${ms.total} gave up` : `💥 ${got}/${ms.total} wrecked`, 'good'); }
+      ms.hud = ms.boss ? '' : `${s.bail ? '🏃' : '💥'} ${ms.count}/${ms.total}`;
+      supply(s, dt, pp);
+      if (!alive) { if (ms.boss) G.stats.bosses = (G.stats.bosses || 0) + 1; advance(); }
+    } else if (s.t === 'waves') {
+      let alive = 0;
+      for (const c of ms.cars) { if (!c.ai && !c.out && !c.dead && !(c.burnT > 0)) { c.out = true; NC.ui.toast('🚗 Carjacked! That one is out of the fight', 'good'); } if (!(c.dead || c.gone || c.burnT > 0 || c.out)) alive++; }
+      const got = ms.cars.length - alive;
+      if (got > ms.count) { ms.count = got; NC.Sound.play('wreck'); }
+      supply(s, dt, pp);
+      if (!alive) {
+        if (ms.wave >= s.waves.length) { advance(); return; }
+        ms.waveT -= dt;
+        if (ms.waveT <= 0) { // הגל הבא מגיע מכמה כיוונים
+          const list = s.waves[ms.wave]; let made = 0;
+          for (const { x, y } of NC.foes.spotsNear(pp, 620, 1050, list.length)) {
+            const t = list[made], c = W.makeCar(t.type, x, y, Math.atan2(pp.y - y, pp.x - x), { tag: 'enemy', color: pick(['#2f5f1f', '#3d7a2a', '#23262b']), driver: 'ai' });
+            NC.foes.make(c, 'bruiser', { hp: t.hp, top: 0.84 + 0.03 * ms.wave }); ms.cars.push(c); made++;
+          }
+          ms.wave++; ms.waveT = 3;
+          NC.ui.banner(`Wave ${ms.wave}`, ms.wave === s.waves.length ? 'The last one!' : `of ${s.waves.length}`, 'info'); NC.Sound.play('alert');
+        }
+      }
+      ms.hud = `🌊 Wave ${Math.max(1, ms.wave)}/${s.waves.length} · 💥 ${ms.count}/${ms.total}`;
     } else if (s.t === 'grid') {
       const d = Math.hypot(ms.slot.x - pp.x, ms.slot.y - pp.y);
       if (P.car && (!ms.tag || P.car === ms.tag) && d < 46 && sp < 45) ms.stopT += dt; else ms.stopT = 0;
@@ -585,6 +689,23 @@
     }
   }
 
+  // אספקה בקרבות ארוכים: מדי פעם נזרקת ערכת תיקון על הכביש ליד השחקן
+  function supply(s, dt, pp) {
+    if (!s.supply) return;
+    supplyT -= dt; if (supplyT > 0) return;
+    supplyT = s.supply;
+    for (const { x, y } of NC.foes.spotsNear(pp, 160, 520, 1)) { NC.foes.drop(x, y, 'repair', 32); NC.ui.toast('🔧 A repair kit landed on the road nearby', 'good'); }
+  }
+  // משחקים שוב משימה שהושלמה (ממסך ההשהיה): חוזרים לנקודת הפתיחה ומקבלים את התדריך
+  function replay(id) {
+    const m = byId[id]; if (!m || !isDone(id) || G.mission || G.dead) return false;
+    const P = G.player, own = m.steps.some((q) => q.t === 'spawn' && !q.as);
+    NC.ui.fade(); NC.Sound.play('retry');
+    W.teleport(m.start.x, m.start.y, P.car ? P.car.ang : P.ang, !own);
+    declined = null; startCd = 0; retry = null;
+    NC.ui.brief(m);
+    return true;
+  }
   // הרכב הפנוי הקרוב ביותר (בלי נהג) – כדי להראות לשחקן לאן ללכת כשצריך "רכב כלשהו"
   function freeCar(ms) {
     if (ms && ms.spare && !ms.spare.dead && !ms.spare.gone && !(ms.spare.burnT > 0)) return ms.spare;
@@ -626,13 +747,20 @@
     if (m.job === 'trial') ang = Math.atan2(m.route[0].y - m.start.y, m.route[0].x - m.start.x);
     NC.ui.fade(); NC.Sound.play('retry');
     W.teleport(m.start.x, m.start.y, ang, !own);
+    if (P.car) { P.car.hp = Math.max(P.car.hp, P.car.d.hp * 0.75); P.car.burnT = 0; } // ניסיון חדש מתחיל ברכב שמיש, לא בגרוטאה מהניסיון הקודם
     declined = null; startCd = 0;
     if (m.job && !P.car) { NC.ui.toast('🏁 Get a car and drive onto the flag to try again'); return; }
     NC.ui.brief(m);
   }
 
   // נקודות לציור ולמכ"ם
-  function markers() {
+  let markT = -1, markOut = [], markMs = null;
+  function markers() { // נקרא כמה פעמים בכל פריים – מחשבים פעם אחת
+    if (G.time === markT && markMs === G.mission) return markOut;
+    markT = G.time; markMs = G.mission; markOut = buildMarkers();
+    return markOut;
+  }
+  function buildMarkers() {
     const out = [];
     const ms = G.mission;
     if (!ms) {
@@ -640,6 +768,7 @@
       for (const m of MISSIONS) if (available(m)) out.push({ x: m.start.x, y: m.start.y, kind: 'start', label: m.icon, col: m.col });
       if (G.player.car) for (const t of TRIALS) if (t.requires.every(isDone)) out.push({ x: t.start.x, y: t.start.y, kind: 'job', label: '🏁' });
       if (G.player.hp < 60) out.push({ x: S.hospital.x, y: S.hospital.y, kind: 'heal', label: '✚' });
+      if (shopOpen()) out.push({ x: SHOP.x, y: SHOP.y, kind: 'shop', label: '🔧' });
     } else {
       const s = cur();
       if (!s) return out;
@@ -650,7 +779,11 @@
       if (s.t === 'evade') { for (const k of ['spray', 'spray2']) if (s.block !== k) out.push({ x: S[k].x, y: S[k].y, kind: 'spray' }); }
       if (s.t === 'collect') for (const it of ms.items) if (!it.got) out.push({ x: it.x, y: it.y, kind: 'item', icon: s.icon });
       if (s.t === 'tail' && ms.target) out.push({ x: ms.target.x, y: ms.target.y, kind: 'car' });
-      if (s.t === 'smash') for (const c of ms.cars) if (!c.dead && !c.gone && !c.burnT) out.push({ x: c.x, y: c.y, kind: 'enemy' });
+      if (s.t === 'smash' || s.t === 'waves') {
+        for (const c of ms.cars) if (!c.dead && !c.gone && !c.burnT && !c.out) out.push({ x: c.x, y: c.y, kind: 'enemy', boss: c === ms.boss });
+        for (const c of ms.extra) if (!c.dead && !c.gone && !c.burnT && c.ai && c.ai.foe) out.push({ x: c.x, y: c.y, kind: 'enemy', minor: true });
+        if (!G.player.car) { const c = freeCar(ms); if (c) out.push({ x: c.x, y: c.y, kind: 'car' }); } // הרכב נהרס? מראים את הקרוב ביותר
+      }
       if (s.t === 'grid') { out.push({ x: ms.slot.x, y: ms.slot.y, kind: 'target', r: 40 }); for (const c of ms.cars) out.push({ x: c.x, y: c.y, kind: 'rival' }); }
       if (s.t === 'rivals') {
         if (ms.gate < s.route.length) out.push({ x: s.route[ms.gate].x, y: s.route[ms.gate].y, kind: 'check', r: 85 });
@@ -671,13 +804,16 @@
     const kind = G.mission ? m[0].kind : 'start';
     if (kind === 'next' || kind === 'rival') return null;
     let best = null, bd = 1e18;
-    for (const k of m) { if (k.kind !== kind) continue; const d = (k.x - pp.x) ** 2 + (k.y - pp.y) ** 2; if (d < bd) { bd = d; best = k; } }
+    const main = kind === 'enemy' && m.some((k) => k.kind === 'enemy' && !k.minor);
+    for (const k of m) { if (k.kind !== kind || (main && k.minor)) continue; const d = (k.x - pp.x) ** 2 + (k.y - pp.y) ** 2; if (d < bd) { bd = d; best = k; } }
     return best;
   }
 
   NC.mission = {
     begin, update, fail, markers, target, cur, curText, pathGates, gps,
-    reset() { declined = null; sprayCd = 0; healCd = 0; startCd = 1.2; retry = null; gpsT = -1; gpsPath = null; },
+    reset() { declined = null; sprayCd = 0; healCd = 0; startCd = 1.2; retry = null; gpsT = -1; gpsPath = null; shopAway = true; markT = -1; },
+    replay, shopOpen, starStr, totalStars: () => MISSIONS.reduce((n, m) => n + (G.stars[m.id] || 0), 0), maxStars: MISSIONS.length * 3,
+    shopClosed() { startCd = 0.6; },
     storyComplete: () => storyDone() >= MISSIONS.length,
     decline(def) { if (def && def.id) declined = def.id; startCd = 0.5; },
     onEnterCar() {}, onExitCar() {},
@@ -701,15 +837,19 @@
     action() { const ms = G.mission; if (ms && ms.def.job === 'taxi') endTaxi('You clocked off'); else if (retry && !ms) doRetry(); else startTaxi(); },
     progress() {
       const done = storyDone(), medals = TRIALS.filter((t) => G.best[t.id] && G.best[t.id].medal).length;
-      const pct = Math.round((done / MISSIONS.length * 0.6 + G.pkgs.length / PKGS.length * 0.25 + medals / TRIALS.length * 0.15) * 100);
-      return { done, total: MISSIONS.length, pct, medals, trials: TRIALS.length };
+      const stars = MISSIONS.reduce((n, m) => n + (G.stars[m.id] || 0), 0);
+      const pct = Math.round((done / MISSIONS.length * 0.5 + stars / (MISSIONS.length * 3) * 0.15 + G.pkgs.length / PKGS.length * 0.2 + medals / TRIALS.length * 0.15) * 100);
+      return { done, total: MISSIONS.length, pct, medals, trials: TRIALS.length, stars, maxStars: MISSIONS.length * 3 };
     },
-    list() { return MISSIONS.map((m) => ({ id: m.id, title: m.title, who: m.who, col: m.col, state: isDone(m.id) ? 'done' : available(m) ? 'open' : 'locked' })); },
+    list() { return MISSIONS.map((m) => ({ id: m.id, title: m.title, who: m.who, col: m.col, state: isDone(m.id) ? 'done' : available(m) ? 'open' : 'locked', stars: G.stars[m.id] || 0, best: G.bestT[m.id] })); },
     briefInfo(def) { // טקסטים למסך התדריך
       if (def.job === 'trial') { const b = G.best[def.id]; return { text: `${def.text} Drive through the first gate and the clock starts.`, reward: `🥇 ${NC.fmtTime(def.gold)} · 🥈 ${NC.fmtTime(def.silver)} · 🥉 ${NC.fmtTime(def.bronze)}`, note: b ? `Your best: ${NC.fmtTime(b.t)}${b.medal ? ' ' + MEDAL[b.medal][0] : ''}` : 'No time set yet' }; }
       const f = G.fails[def.id] || 0;
       const cops = f >= 2 && def.steps.some((q) => q.t === 'wanted' && q.n >= 3), timed = def.steps.some((q) => q.time != null);
-      return { text: def.brief, reward: '$' + (Math.round(def.reward * NC.diff().pay / 10) * 10).toLocaleString('en-US'), note: f ? `Attempt ${f + 1}` + (timed ? ` – you get ${Math.round(Math.min(3, f) * 12)}% extra time` : '') + (cops ? ' – the police will be a little less eager' : '') : '' };
+      const again = isDone(def.id), bt = G.bestT[def.id];
+      const goal = `★★★ under ${NC.fmtTime(def.par[0]).replace('.0', '')} · ★★ under ${NC.fmtTime(def.par[1]).replace('.0', '')}`;
+      if (again) return { text: def.brief, reward: '$' + (Math.round(def.reward * NC.diff().pay * 0.25 / 10) * 10).toLocaleString('en-US') + ' (replay)', note: `Your best: ${starStr(G.stars[def.id] || 1)} ${bt != null ? NC.fmtTime(bt) : ''} · ${goal}` };
+      return { text: def.brief, reward: '$' + (Math.round(def.reward * NC.diff().pay / 10) * 10).toLocaleString('en-US'), goal, note: f ? `Attempt ${f + 1}` + (timed ? ` – you get ${Math.round(Math.min(3, f) * 12)}% extra time` : '') + (cops ? ' – the police will be a little less eager' : '') : '' };
     },
   };
 })();

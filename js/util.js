@@ -48,10 +48,13 @@ window.NC = {};
   const DEFAULTS = { master: 0.8, music: 0.7, sfx: 0.9, quality: 'auto', difficulty: 'normal', touchMode: 'point', vibrate: true, shake: true, showFps: false };
   NC.settings = Object.assign({}, DEFAULTS, NC.store.get('neonCoast.settings', {}));
   NC.saveSettings = () => NC.store.set('neonCoast.settings', NC.settings);
+  // foe = כמה חזקים האויבים והבוסים. legend = מצב "אגדה" שנפתח אחרי סיום הסיפור, ואינו תלוי בהגדרת הקושי
   NC.DIFF = {
-    easy: { name: 'Easy', time: 1.25, dmg: 0.65, cops: 0.8, pay: 0.9 },
-    normal: { name: 'Normal', time: 1, dmg: 1, cops: 1, pay: 1 },
-    hard: { name: 'Hard', time: 0.85, dmg: 1.35, cops: 1.25, pay: 1.25 },
+    easy: { name: 'Easy', time: 1.25, dmg: 0.65, cops: 0.8, pay: 0.9, foe: 0.8 },
+    normal: { name: 'Normal', time: 1, dmg: 1, cops: 1, pay: 1, foe: 1 },
+    hard: { name: 'Hard', time: 0.85, dmg: 1.35, cops: 1.25, pay: 1.25, foe: 1.2 },
+    legend: { name: 'Legend', time: 0.8, dmg: 1.45, cops: 1.5, pay: 1.5, foe: 1.35 },
   };
-  NC.diff = () => NC.DIFF[NC.settings.difficulty] || NC.DIFF.normal;
+  NC.diff = () => (NC.G && NC.G.mode === 'legend' ? NC.DIFF.legend : NC.DIFF[NC.settings.difficulty] || NC.DIFF.normal);
+  NC.VERSION = '3.0';
 })();
