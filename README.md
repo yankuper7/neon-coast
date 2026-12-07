@@ -73,5 +73,13 @@ vibration · fullscreen · erase everything. The game can be paused at any momen
 - `js/missions.js` – story missions, stars, side jobs, flamingos, spray shops, the upgrade garage, hospital
 - `js/render.js` – drawing: cached ground, shadows, lighting, weather, buildings, radar
 - `js/main.js` – input (keyboard, touch, gamepad), interface, the ending screen, saving and the game loop
+- `apple-touch-icon.png` – home-screen icon for phones; `og.jpg` – the picture shown when the link is shared
 - `backup-before-upgrade/` – a copy of the game as it was before version 2.0 (version 2.1 is the last git commit)
 - `hebrew-backup/` – a copy of the earlier Hebrew version
+
+## Putting it online (GitHub Pages, free)
+The game is ready for GitHub Pages: every path is relative and there is no build step.
+1. On GitHub: Settings → Pages → Source "Deploy from a branch" → branch `main`, folder `/ (root)` → Save.
+2. After a minute the game is at `https://yankuper7.github.io/neon-coast/`.
+
+Note: Pages on a free account needs the repository to be public. Share previews use `og.jpg` from that address.
