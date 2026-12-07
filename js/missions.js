@@ -570,9 +570,10 @@
       const okCar = s.car === 'tag' ? P.car === ms.tag : s.car ? !!P.car : true;
       const d = Math.hypot(s.p.x - pp.x, s.p.y - pp.y);
       if (s.fragile && ms.tag) ms.hud = `📦 Cargo ${Math.max(0, Math.round((ms.tag.hp / ms.tag.d.hp - s.fragile) / (1 - s.fragile) * 100))}%`;
+      // עם משטרה על הזנב קשה לעצור לגמרי – מספיק להאט
+      const brake = s.stop && d < (s.r || 58) && okCar && sp > (G.wanted ? 95 : 45);
       if (d < (s.r || 58) && okCar) {
-        // עם משטרה על הזנב קשה לעצור לגמרי – מספיק להאט
-        if (s.stop && sp > (G.wanted ? 95 : 45)) ms.stopT = 0; else ms.stopT += dt;
+        if (brake) ms.stopT = 0; else ms.stopT += dt;
         if (!s.stop || ms.stopT > (G.wanted ? 0.3 : 0.5)) {
           if (s.pickup && ms.ped) { G.peds = G.peds.filter((p) => p !== ms.ped); ms.ped = null; NC.Sound.play('door'); NC.Sound.play('passenger'); }
           if (s.drop) {
@@ -588,6 +589,8 @@
         }
       }
       if (def.job === 'taxi' && G.mission === ms) ms.hud = `🚕 Fares ${ms.fares} · $${ms.earned}`;
+      // בתוך העיגול אבל מהר מדי: אומרים לבלום, אחרת לא ברור למה המשימה לא מתקדמת
+      if (brake && G.mission === ms) ms.hud = BRAKE_HINT; else if (ms.hud === BRAKE_HINT) ms.hud = '';
     } else if (s.t === 'collect') {
       for (const it of ms.items) {
         const reach = P.car ? 64 : 44; // מהרכב אוספים גם בנסיעה צמודה למדרכה
@@ -654,6 +657,7 @@
     } else if (s.t === 'grid') {
       const d = Math.hypot(ms.slot.x - pp.x, ms.slot.y - pp.y);
       if (P.car && (!ms.tag || P.car === ms.tag) && d < 46 && sp < 45) ms.stopT += dt; else ms.stopT = 0;
+      ms.hud = P.car && d < 46 && sp >= 45 ? BRAKE_HINT : '';
       if (ms.stopT > 0.4) advance();
     } else if (s.t === 'rivals') {
       const pts = s.route, need = ms.need || (NC.settings.difficulty === 'easy' ? 2 : 1);
@@ -797,6 +801,7 @@
     return out;
   }
   // היעד הראשי, לחץ הכיוון: היעד הקרוב ביותר שמתאים
+  const BRAKE_HINT = '🛑 Brake – stop inside the circle';
   function target() {
     const m = markers(), pp = W.playerPos();
     if (!m.length) return null;
